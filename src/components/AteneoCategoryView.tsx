@@ -13,7 +13,8 @@ import {
   Search,
   Volume2,
   BookOpen,
-  Sparkles
+  Sparkles,
+  Camera
 } from 'lucide-react';
 import type { AppView, MusicTrack, LibraryItem } from '../types.ts';
 import { LEO_CASTRILLO_TRACKS } from '../data/leoCastrillo.ts';
@@ -382,6 +383,14 @@ const AteneoCategoryView: React.FC<AteneoCategoryViewProps> = ({
             </button>
           );
         })}
+
+        <button
+          onClick={() => onNavigateCategory('eventos')}
+          className="px-3 py-1.5 rounded-xl text-xs font-medium tracking-wider uppercase transition-all whitespace-nowrap flex items-center gap-1.5 bg-emerald-950/50 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500 hover:text-stone-950 hover:font-bold"
+        >
+          <Camera size={13} />
+          <span>Fotos de Eventos</span>
+        </button>
       </div>
 
       {/* Reproductor de audio para Música del Nexo */}

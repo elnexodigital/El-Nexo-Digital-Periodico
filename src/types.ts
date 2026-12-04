@@ -18,6 +18,7 @@ export type AppView =
   | 'revistas' 
   | 'podcasts-mp4' 
   | 'podcasts-mp3' 
+  | 'eventos'
   | 'libros' 
   | 'biografias' 
   | 'reportajes' 
@@ -101,4 +102,53 @@ export interface WeeklyContent {
   pages: Page[];
 }
 
-// --- Removed StickyNote and Patron interfaces as they are obsolete ---
+export type EventCategory = 'Deportes' | 'Comunidad' | 'Cultura' | 'Institucional';
+
+export interface EventSponsor {
+  name: string;
+  tagline?: string;
+  logoUrl?: string;
+  /** Banner horizontal opcional del auspiciante (ideal 1200x260 o similar) */
+  bannerUrl?: string;
+  linkUrl?: string;
+  linkLabel?: string;
+}
+
+export interface EventPhotoItem {
+  id: string;
+  /** URL completa (cualquier cuenta Cloudinary o externa) */
+  url?: string;
+  /** Opcional: solo el public_id si usas `cloudName` */
+  publicId?: string;
+  /** Opcional: override de cuenta Cloudinary para colaboradores */
+  cloudName?: string;
+  caption?: string;
+}
+
+export interface EventAlbum {
+  id: string;
+  /** Identificador amigable para compartir enlace directo (?evento=slug) */
+  slug: string;
+  title: string;
+  category: EventCategory;
+  /** Texto legible para mostrar en tarjetas (ej: "18 de Octubre, 2026") */
+  date: string;
+  /** Año para filtro rápido (ej: "2026") */
+  year: string;
+  /** Fecha ISO para ordenar automáticamente del más reciente al más antiguo */
+  sortDate: string;
+  location: string;
+  coverUrl: string;
+  description: string;
+  photographer?: string;
+  isFeatured?: boolean;
+  /** Cuenta Cloudinary por defecto para publicId o cloudinaryTag */
+  cloudName?: string;
+  /** Opcional (Modo Híbrido): Tag público de Cloudinary para cargar fotos automáticamente */
+  cloudinaryTag?: string;
+  /** Lista explícita de fotos (URLs completas o publicIds) */
+  photos: EventPhotoItem[];
+  /** Auspiciante local opcional para este evento */
+  sponsor?: EventSponsor;
+}
+

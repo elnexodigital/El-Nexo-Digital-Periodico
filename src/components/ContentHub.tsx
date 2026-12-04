@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   BookOpen, 
   Mic, 
@@ -13,10 +13,15 @@ import {
   Flame,
   Search,
   Files,
-  Sparkles
+  Sparkles,
+  Camera,
+  MapPin,
+  Calendar
 } from 'lucide-react';
 import type { AppView, LibraryItem } from '../types.ts';
 import { LIBRARY_CONTENT } from '../data/libraryContent.ts';
+import { getSortedEventAlbums } from '../data/eventAlbums.ts';
+import { getEventThumbUrl, resolveEventPhotoBaseUrl, loadPhotosForAlbum } from '../utils/eventMedia.ts';
 import LibraryDetailModal from './LibraryDetailModal.tsx';
 import SocialLinks from './SocialLinks.tsx';
 
@@ -24,6 +29,7 @@ interface ContentHubProps {
   onNavigate: (view: AppView) => void;
   onOpenVideoPodcast?: (id?: string) => void;
   onOpenSearch?: () => void;
+  onOpenEventAlbum?: (slug?: string) => void;
 }
 
 export const MAGAZINE_EDITIONS = [
@@ -105,8 +111,42 @@ export const MAGAZINE_EDITIONS = [
   }
 ];
 
-const ContentHub: React.FC<ContentHubProps> = ({ onNavigate, onOpenSearch }) => {
+const ContentHub: React.FC<ContentHubProps> = ({
+  onNavigate,
+  onOpenSearch,
+  onOpenEventAlbum,
+}) => {
   const [selectedItem, setSelectedItem] = useState<LibraryItem | null>(null);
+  const latestEvent = getSortedEventAlbums()[0];
+  const [latestEventTotalCount, setLatestEventTotalCount] = useState<number>(
+    latestEvent?.photos.length || 0
+  );
+  const [latestEventThumbs, setLatestEventThumbs] = useState<string[]>(() =>
+    latestEvent
+      ? latestEvent.photos.slice(0, 4).map((p) =>
+          getEventThumbUrl(resolveEventPhotoBaseUrl(p, latestEvent.cloudName), 500)
+        )
+      : []
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!latestEvent) return;
+    if (latestEvent.photos.length === 0 && latestEvent.cloudinaryTag) {
+      loadPhotosForAlbum(latestEvent).then((loaded) => {
+        if (cancelled || loaded.length === 0) return;
+        setLatestEventTotalCount(loaded.length);
+        setLatestEventThumbs(
+          loaded.slice(0, 4).map((p) =>
+            getEventThumbUrl(resolveEventPhotoBaseUrl(p, latestEvent.cloudName), 500)
+          )
+        );
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [latestEvent]);
 
   const handleOpenItemDetail = (itemId: string) => {
     const found = LIBRARY_CONTENT.find(i => i.id === itemId);
@@ -225,6 +265,82 @@ const ContentHub: React.FC<ContentHubProps> = ({ onNavigate, onOpenSearch }) => 
           ))}
         </div>
       </section>
+
+      {/* BLOQUE DISCRETO DE LLAMADO: ÚLTIMO ÁLBUM EN FOTOS DE EVENTOS */}
+      {latestEvent && (
+        <section className="bg-stone-900/80 backdrop-blur-md rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-emerald-500/25 shadow-xl space-y-3.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-3">
+              <span className="p-2 rounded-xl bg-emerald-500/15 text-emerald-400 shrink-0">
+                <Camera size={20} />
+              </span>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-400 font-bold">
+                    Fotos de Eventos • Última cobertura
+                  </span>
+                  {latestEvent.sponsor && (
+                    <span className="text-[10px] font-mono text-amber-300/90 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded">
+                      Auspicia {latestEvent.sponsor.name}
+                    </span>
+                  )}
+                </div>
+                <h2 className="text-base sm:text-xl font-serif font-bold text-stone-100 leading-snug mt-0.5">
+                  {latestEvent.title}
+                </h2>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-mono text-stone-400 mt-0.5">
+                  <span className="flex items-center gap-1">
+                    <Calendar size={11} className="text-amber-400" />
+                    {latestEvent.date}
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <MapPin size={11} className="text-amber-400" />
+                    {latestEvent.location}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <button
+              onClick={() =>
+                onOpenEventAlbum ? onOpenEventAlbum(latestEvent.slug) : onNavigate('eventos')
+              }
+              className="px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500 text-emerald-300 hover:text-stone-950 border border-emerald-500/35 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all shrink-0 shadow"
+            >
+              <span>Ver galería completa</span>
+              <ChevronRight size={15} />
+            </button>
+          </div>
+
+          {latestEventThumbs.length > 0 && (
+            <div className="grid grid-cols-4 gap-2 sm:gap-3">
+              {latestEventThumbs.map((thumbUrl, idx) => (
+                <button
+                  key={`${latestEvent.id}_thumb_${idx}`}
+                  onClick={() =>
+                    onOpenEventAlbum ? onOpenEventAlbum(latestEvent.slug) : onNavigate('eventos')
+                  }
+                  className="relative aspect-[4/3] rounded-xl overflow-hidden bg-stone-950 border border-white/10 hover:border-emerald-400/60 group transition-all shadow"
+                  title={`Abrir ${latestEvent.title}`}
+                >
+                  <img
+                    src={thumbUrl}
+                    alt={`${latestEvent.title} miniatura ${idx + 1}`}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                  {idx === latestEventThumbs.length - 1 && latestEventTotalCount > 4 && (
+                    <span className="absolute inset-0 bg-black/55 backdrop-blur-[1px] flex items-center justify-center text-xs sm:text-sm font-mono font-bold text-stone-100">
+                      +{latestEventTotalCount - 4} más
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* SECCIÓN DESTACADA: INVESTIGACIONES Y DOSSIERS (NUEVOS CONTENIDOS) */}
       <section className="bg-gradient-to-br from-[#20242a] via-[#1a1d21] to-[#141618] rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-amber-500/30 shadow-2xl relative overflow-hidden space-y-4">
@@ -549,7 +665,7 @@ const ContentHub: React.FC<ContentHubProps> = ({ onNavigate, onOpenSearch }) => 
           {/* BOTÓN 9: DOCUMENTOS DE INVESTIGACIÓN */}
           <button
             onClick={() => onNavigate('documentos')}
-            className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-stone-900/90 to-stone-950 border border-white/10 hover:border-amber-400/50 hover:bg-stone-800/80 transition-all flex flex-col items-start text-left group shadow-lg hover:scale-[1.02] active:scale-95 col-span-2 sm:col-span-1 md:col-span-2 lg:col-span-1"
+            className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-stone-900/90 to-stone-950 border border-white/10 hover:border-amber-400/50 hover:bg-stone-800/80 transition-all flex flex-col items-start text-left group shadow-lg hover:scale-[1.02] active:scale-95"
           >
             <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
               <Files size={22} />
@@ -562,6 +678,28 @@ const ContentHub: React.FC<ContentHubProps> = ({ onNavigate, onOpenSearch }) => 
             </h3>
             <p className="text-[10px] text-stone-400 mt-1 leading-tight line-clamp-2">
               Investigaciones extensas, dossiers DOCX y fuentes completas de podcasts y revistas.
+            </p>
+          </button>
+
+          {/* BOTÓN 10: FOTOS DE EVENTOS */}
+          <button
+            onClick={() => onNavigate('eventos')}
+            className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-stone-900/90 to-stone-950 border border-emerald-500/30 hover:border-emerald-400 hover:bg-stone-800/80 transition-all flex flex-col items-start text-left group shadow-lg hover:scale-[1.02] active:scale-95 relative overflow-hidden"
+          >
+            <div className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-emerald-500 text-stone-950 text-[9px] font-mono uppercase font-black shadow">
+              Nuevo
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+              <Camera size={22} />
+            </div>
+            <span className="text-xs font-mono uppercase tracking-widest text-emerald-400/80 font-bold mb-1">
+              Galería Local
+            </span>
+            <h3 className="text-sm sm:text-base font-serif font-bold text-stone-100 group-hover:text-emerald-300 transition-colors">
+              Fotos de Eventos
+            </h3>
+            <p className="text-[10px] text-stone-400 mt-1 leading-tight line-clamp-2">
+              Torneos, cultura y comunidad para ver y descargar en alta calidad.
             </p>
           </button>
 

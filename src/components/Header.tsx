@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback, forwardRef, useImperativeHandle } from 'react';
-import { Home, Play, Pause, SkipForward, BookOpen, Mic, Search } from 'lucide-react';
+import { Home, Play, Pause, SkipForward, BookOpen, Mic, Search, Camera } from 'lucide-react';
 import type { MusicTrack, HeaderControls, NewsBroadcast, PodcastMP3 } from '../types.ts';
 
 // Static Imports for Radio Data
@@ -20,6 +20,7 @@ interface HeaderProps {
   currentView: string;
   onNavigate: (view: string) => void;
   onOpenSearch?: () => void;
+  onPlayingStateChange?: (playing: boolean) => void;
 }
 
 const shuffleArray = <T,>(array: T[]): T[] => {
@@ -92,7 +93,8 @@ const VIDEO_URLS: string[] = [
 const Header = forwardRef<HeaderControls, HeaderProps>(({
   currentView,
   onNavigate,
-  onOpenSearch
+  onOpenSearch,
+  onPlayingStateChange
 }, ref) => {
 
   const [currentDate, setCurrentDate] = useState('');
@@ -558,6 +560,10 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
     if (!isPlaying) setIsPlaying(true);
   };
 
+  useEffect(() => {
+    onPlayingStateChange?.(isPlaying);
+  }, [isPlaying, onPlayingStateChange]);
+
   useImperativeHandle(ref, () => ({
     playRadio: () => { if (!isPlaying) togglePlayPause(); },
     pauseRadio: () => { if (isPlaying) togglePlayPause(); },
@@ -752,6 +758,18 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
           >
             <span className="text-xs">🎧</span>
             <span>Podcast MP3</span>
+          </button>
+
+          <button
+            onClick={() => onNavigate('eventos')}
+            className={`px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-xs font-semibold tracking-wider uppercase transition-all flex items-center gap-1.5 ${
+              currentView === 'eventos'
+                ? 'bg-emerald-500 text-stone-950 shadow-[0_0_15px_rgba(16,185,129,0.4)] font-bold'
+                : 'bg-emerald-950/40 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-900/50 hover:text-emerald-100'
+            }`}
+          >
+            <Camera size={13} />
+            <span>Fotos de Eventos</span>
           </button>
         </div>
 

@@ -6,6 +6,7 @@ import ContentHub from './components/ContentHub.tsx';
 import RevistasView from './components/RevistasView.tsx';
 import PodcastsMP4View from './components/PodcastsMP4View.tsx';
 import PodcastsMP3View from './components/PodcastsMP3View.tsx';
+import EventosView from './components/EventosView.tsx';
 import AteneoCategoryView from './components/AteneoCategoryView.tsx';
 import BottomNav from './components/BottomNav.tsx';
 import GlobalSearchModal from './components/GlobalSearchModal.tsx';
@@ -16,6 +17,9 @@ const PodcastModal = lazy(() => import('./components/PodcastModal.tsx'));
 
 const App: React.FC = () => {
   const [currentView, setCurrentView] = useState<AppView>('hub');
+  const [selectedEventSlug, setSelectedEventSlug] = useState<string | null>(null);
+  const [selectedEventPhotoIndex, setSelectedEventPhotoIndex] = useState<number | null>(null);
+  const [isRadioPlaying, setIsRadioPlaying] = useState(false);
   const [dailyPodcast, setDailyPodcast] = useState<VideoPodcast | null>(null);
   const [isPodcastModalOpen, setIsPodcastModalOpen] = useState(false);
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
@@ -42,18 +46,50 @@ const App: React.FC = () => {
     loadLocalData();
   }, []);
 
-  // Detección de acceso editorial por URL (#inventario, #gestion, #admin, #planilla)
+  // Detección de acceso editorial por URL (#inventario, #gestion, #admin, #planilla) y deep link a eventos (?evento=)
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const eventSlug = params.get('evento');
+    const photoParam = params.get('foto');
+    if (eventSlug) {
+      setCurrentView('eventos');
+      setSelectedEventSlug(eventSlug);
+      const parsedPhoto = photoParam ? parseInt(photoParam, 10) : NaN;
+      setSelectedEventPhotoIndex(!Number.isNaN(parsedPhoto) && parsedPhoto > 0 ? parsedPhoto - 1 : null);
+    }
+
     const handleHash = () => {
       const hash = window.location.hash.toLowerCase();
       if (hash === '#inventario' || hash === '#admin' || hash === '#gestion' || hash === '#planilla') {
         setIsMasterInventoryOpen(true);
+      } else if (hash.startsWith('#eventos/')) {
+        const slugFromHash = window.location.hash.slice('#eventos/'.length);
+        if (slugFromHash) {
+          setCurrentView('eventos');
+          setSelectedEventSlug(slugFromHash);
+        }
+      } else if (hash === '#eventos') {
+        setCurrentView('eventos');
       }
     };
     handleHash();
     window.addEventListener('hashchange', handleHash);
     return () => window.removeEventListener('hashchange', handleHash);
   }, []);
+
+  const syncEventUrl = (slug: string | null) => {
+    setSelectedEventSlug(slug);
+    setSelectedEventPhotoIndex(null);
+    const url = new URL(window.location.href);
+    if (slug) {
+      url.searchParams.set('evento', slug);
+      url.searchParams.delete('foto');
+    } else {
+      url.searchParams.delete('evento');
+      url.searchParams.delete('foto');
+    }
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+  };
 
   const openPodcastModal = () => {
     if (headerRef.current?.getIsPlayingState()) {
@@ -67,7 +103,23 @@ const App: React.FC = () => {
   };
 
   const navigateTo = (view: AppView) => {
+    if (view !== 'eventos') {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('evento') || url.searchParams.has('foto')) {
+        url.searchParams.delete('evento');
+        url.searchParams.delete('foto');
+        window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+      }
+      setSelectedEventSlug(null);
+      setSelectedEventPhotoIndex(null);
+    }
     setCurrentView(view);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openEventAlbum = (slug?: string) => {
+    setCurrentView('eventos');
+    syncEventUrl(slug || null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -87,6 +139,7 @@ const App: React.FC = () => {
         currentView={currentView}
         onNavigate={(view) => navigateTo(view as AppView)}
         onOpenSearch={() => setIsSearchModalOpen(true)}
+        onPlayingStateChange={setIsRadioPlaying}
       />
 
       {/* Contenido principal según la vista seleccionada */}
@@ -97,6 +150,7 @@ const App: React.FC = () => {
               onNavigate={navigateTo} 
               onOpenSearch={() => setIsSearchModalOpen(true)}
               onOpenVideoPodcast={openPodcastModal}
+              onOpenEventAlbum={openEventAlbum}
             />
           )}
 
@@ -115,6 +169,19 @@ const App: React.FC = () => {
           {currentView === 'podcasts-mp3' && (
             <PodcastsMP3View 
               onBack={() => navigateTo('hub')} 
+            />
+          )}
+
+          {currentView === 'eventos' && (
+            <EventosView
+              onBack={() => navigateTo('hub')}
+              onNavigate={navigateTo}
+              initialAlbumSlug={selectedEventSlug}
+              initialPhotoIndex={selectedEventPhotoIndex}
+              onAlbumUrlSync={syncEventUrl}
+              onPlayRadio={() => headerRef.current?.playRadio()}
+              onPauseRadio={() => headerRef.current?.pauseRadio()}
+              isRadioPlaying={isRadioPlaying}
             />
           )}
 

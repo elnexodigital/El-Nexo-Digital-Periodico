@@ -1,6 +1,7 @@
 import { PODCASTS_MP3 } from '../data/podcastsMP3.ts';
 import { VIDEO_PODCASTS } from '../data/podcasts.ts';
 import { LEO_CASTRILLO_TRACKS } from '../data/leoCastrillo.ts';
+import { EVENT_ALBUMS } from '../data/eventAlbums.ts';
 import type { AppView } from '../types.ts';
 
 export interface SearchResultItem {
@@ -246,6 +247,26 @@ export const ALL_CONTENT_INDEX: SearchResultItem[] = [
     tags: ['audio', 'microprograma', 'radio', 'reflexion', 'humor', 'sociedad', 'vida cotidiana', 'pensamiento', 'comunicacion'],
     audioUrl: mp.audioUrl,
     coverUrl: mp.coverUrl
+  })),
+
+  // --- FOTOS DE EVENTOS ---
+  ...EVENT_ALBUMS.map(album => ({
+    id: album.id,
+    title: album.title,
+    category: 'Fotos de Eventos',
+    targetView: 'eventos' as AppView,
+    description: `${album.date} • ${album.location}. ${album.description}`,
+    tags: [
+      'fotos',
+      'eventos',
+      'galeria',
+      'descargar',
+      'fotografias',
+      album.category.toLowerCase(),
+      album.year,
+      ...album.location.toLowerCase().split(/\s+/),
+    ],
+    coverUrl: album.coverUrl
   })),
 
   // --- MÚSICA DEL NEXO ---

@@ -43,6 +43,7 @@ const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, onClose, 
       case 'Biografías': return 'bg-blue-500/20 text-blue-300 border-blue-500/30';
       case 'Reportajes': return 'bg-orange-500/20 text-orange-300 border-orange-500/30';
       case 'Documentos': return 'bg-amber-500/20 text-amber-300 border-amber-500/30';
+      case 'Fotos de Eventos': return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
       case 'Música del Nexo': return 'bg-teal-500/20 text-teal-300 border-teal-500/30';
       default: return 'bg-stone-500/20 text-stone-300 border-stone-500/30';
     }
