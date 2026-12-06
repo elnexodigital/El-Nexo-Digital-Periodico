@@ -15,7 +15,16 @@ import {
   COLLECTIONS_PROMO_TRACK
 } from '../data/music.ts';
 import { PODCASTS_MP3 } from '../data/podcastsMP3.ts';
-import { loadMusicTracksFromTags, loadGreetingsFromTag, normalizeTrackKey, deduplicateTracks, type GreetingTagPools } from '../utils/musicMedia.ts';
+import {
+  loadMusicTracksFromTags,
+  loadGreetingsFromTag,
+  loadPodcastsFromTags,
+  loadFillerVoicesFromTags,
+  normalizeTrackKey,
+  deduplicateTracks,
+  type GreetingTagPools
+} from '../utils/musicMedia.ts';
+import { MONDAY_ONLY_AUDIO_URL } from '../data/musicTags.ts';
 
 interface HeaderProps {
   currentView: string;
@@ -120,6 +129,8 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
 
   const recentVideosRef = useRef<string[]>([]);
   const extraMusicRef = useRef<{ general: MusicTrack[]; leo: MusicTrack[] }>({ general: [], leo: [] });
+  const extraPodcastsRef = useRef<{ items: PodcastMP3[]; tracks: MusicTrack[] }>({ items: [], tracks: [] });
+  const extraFillersRef = useRef<MusicTrack[]>([]);
   const extraGreetingsRef = useRef<GreetingTagPools>({ morning: [], afternoon: [], night: [], anytime: [] });
   const greetingBagsRef = useRef<{ morning: string[]; afternoon: string[]; night: string[] }>({
     morning: [],
@@ -127,6 +138,7 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
     night: []
   });
   const greetingSlotCounterRef = useRef(0);
+  const lunesSlotCounterRef = useRef(0);
   const failedUrlsRef = useRef<Set<string>>(new Set());
   const handlingErrorUrlRef = useRef<string>('');
   const consecutiveSkipsRef = useRef<{ count: number; windowStart: number }>({ count: 0, windowStart: 0 });
@@ -221,10 +233,23 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
         ...deduplicateTracks(extraMusicRef.current.leo, existingLeoKeys)
       ])
     );
-    const podcasts = shuffleArray(filterWorking(ONLY_PODCASTS));
+    const existingPodcastKeys = new Set(ONLY_PODCASTS.map(t => normalizeTrackKey(t.url)).filter(Boolean));
+    const podcasts = shuffleArray(
+      filterWorking([
+        ...ONLY_PODCASTS,
+        ...deduplicateTracks(extraPodcastsRef.current.tracks, existingPodcastKeys)
+      ])
+    );
     const microprograms = shuffleArray(filterWorking(ONLY_MICROPROGRAMS));
     const jingles = shuffleArray(deduplicateTracks(filterWorking(ONLY_JINGLES)));
-    const separators = shuffleArray(deduplicateTracks(filterWorking(ONLY_SEPARATORS)));
+    const separators = shuffleArray(
+      deduplicateTracks(
+        filterWorking([
+          ...ONLY_SEPARATORS,
+          ...extraFillersRef.current
+        ])
+      )
+    );
     const promoSpot = !failedUrls.has(COLLECTIONS_PROMO_SPOT_URL()) ? COLLECTIONS_PROMO_TRACK : null;
 
     let gPool = [...generalMusic];
@@ -306,7 +331,7 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
         pushSafe(promoSpot);
       }
 
-      // 7. Identidad / Separador institucional ("el nexo digital nicolle"):
+      // 7. Identidad / Separador institucional + Voces de relleno aleatorias (cualquier día y horario):
       const separatorInterval = separators.length > 1 ? 2 : 4;
       if (separators.length > 0 && i % separatorInterval === separatorInterval - 1) {
         pushSafe(getNext(sPool, separators));
@@ -316,6 +341,17 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
       // Se resuelve dinámicamente según la hora real al momento de entrar al aire.
       if (i % 5 === 2) {
         pushSafe(buildTimeAwareGreetingTrack(queue[queue.length - 1]?.url));
+      }
+
+      // 9. Turno exclusivo para los días Lunes ("Tranquilo Lunes"):
+      // Sólo suena si al momento de entrar al aire el día local es Lunes (getDay() === 1).
+      if (i % 6 === 0 && i % 5 !== 2 && !failedUrls.has(MONDAY_ONLY_AUDIO_URL)) {
+        lunesSlotCounterRef.current += 1;
+        pushSafe({
+          id: `lunes_dynamic_${lunesSlotCounterRef.current}`,
+          url: MONDAY_ONLY_AUDIO_URL,
+          description: 'Especial Lunes — Tranquilo Lunes (El Nexo Digital)'
+        });
       }
     }
 
@@ -332,18 +368,39 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
       extraGreetingsRef.current = tagGreetings;
     });
 
-    loadMusicTracksFromTags().then(({ general, leo }) => {
-      if (cancelled || (general.length === 0 && leo.length === 0)) return;
+    Promise.all([loadMusicTracksFromTags(), loadPodcastsFromTags(), loadFillerVoicesFromTags()]).then(([musicRes, podcastRes, fillerTracks]) => {
+      if (cancelled) return;
 
       const existingGeneralKeys = new Set(ONLY_GENERAL.map(t => normalizeTrackKey(t.url)).filter(Boolean));
       const existingLeoKeys = new Set(ONLY_LEO.map(t => normalizeTrackKey(t.url)).filter(Boolean));
+      const existingPodcastKeys = new Set(ONLY_PODCASTS.map(t => normalizeTrackKey(t.url)).filter(Boolean));
+      const existingSeparatorKeys = new Set(ONLY_SEPARATORS.map(t => normalizeTrackKey(t.url)).filter(Boolean));
 
-      const uniqueGeneral = deduplicateTracks(general, existingGeneralKeys);
-      const uniqueLeo = deduplicateTracks(leo, existingLeoKeys);
+      const uniqueGeneral = deduplicateTracks(musicRes.general, existingGeneralKeys);
+      const uniqueLeo = deduplicateTracks(musicRes.leo, existingLeoKeys);
+      const uniquePodcastTracks = deduplicateTracks(podcastRes.radioTracks, existingPodcastKeys);
+      const uniqueFillers = deduplicateTracks(fillerTracks, existingSeparatorKeys);
 
-      if (uniqueGeneral.length === 0 && uniqueLeo.length === 0) return;
+      const hasNewMusic = uniqueGeneral.length > 0 || uniqueLeo.length > 0;
+      const hasNewPodcasts = uniquePodcastTracks.length > 0;
+      const hasNewFillers = uniqueFillers.length > 0;
 
-      extraMusicRef.current = { general: uniqueGeneral, leo: uniqueLeo };
+      if (!hasNewMusic && !hasNewPodcasts && !hasNewFillers) return;
+
+      if (hasNewMusic) {
+        extraMusicRef.current = { general: uniqueGeneral, leo: uniqueLeo };
+      }
+      if (hasNewPodcasts) {
+        const validIds = new Set(uniquePodcastTracks.map(t => t.id.replace('podcast_mp3_', '')));
+        extraPodcastsRef.current = {
+          items: podcastRes.podcasts.filter(p => validIds.has(p.id)),
+          tracks: uniquePodcastTracks,
+        };
+      }
+      if (hasNewFillers) {
+        extraFillersRef.current = uniqueFillers;
+      }
+
       setMusicQueue(prev => {
         const nextQueue = generateBalancedQueue();
         if (!prev[0]) return nextQueue;
@@ -428,8 +485,25 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
         }
       }
 
+      // Filtrar en tiempo real turnos exclusivos de Lunes si hoy NO es Lunes (getDay() !== 1)
+      const isMonday = new Date().getDay() === 1;
+      while (
+        remaining.length > 0 &&
+        remaining[0].id.startsWith('lunes_dynamic_') &&
+        (!isMonday || failedUrls.has(MONDAY_ONLY_AUDIO_URL) || remaining[0].url === currentTrack?.url)
+      ) {
+        remaining.shift();
+      }
+
       if (remaining.length <= 2) {
         const rebuilt = generateBalancedQueue();
+        while (
+          rebuilt.length > 1 &&
+          rebuilt[0].id.startsWith('lunes_dynamic_') &&
+          (!isMonday || failedUrls.has(MONDAY_ONLY_AUDIO_URL))
+        ) {
+          rebuilt.shift();
+        }
         if (rebuilt.length > 1 && currentTrack && rebuilt[0].url === currentTrack.url) {
           const first = rebuilt.shift();
           if (first) rebuilt.push(first);
@@ -540,6 +614,19 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
       };
     }
 
+    if (currentTrack.id.startsWith('lunes_dynamic_') && new Date().getDay() !== 1) {
+      playNextMusicTrack();
+      return () => {
+        audio.removeEventListener('error', handleMediaError);
+        audio.removeEventListener('stalled', handleStalled);
+        audio.removeEventListener('playing', handleClearStall);
+        audio.removeEventListener('canplay', handleClearStall);
+        audio.removeEventListener('timeupdate', handleClearStall);
+        audio.removeEventListener('progress', handleClearStall);
+        handleClearStall();
+      };
+    }
+
     if (failedUrlsRef.current.has(currentTrack.url)) {
       skipFailedUrl(currentTrack.url);
       return () => {
@@ -565,7 +652,9 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
         // Actualizar UI de podcast si corresponde
         if (currentTrack.id.startsWith('podcast_mp3_')) {
           const podcastId = currentTrack.id.replace('podcast_mp3_', '');
-          const podcastData = PODCASTS_MP3.find(p => String(p.id) === podcastId);
+          const podcastData =
+            PODCASTS_MP3.find(p => String(p.id) === podcastId) ||
+            extraPodcastsRef.current.items.find(p => String(p.id) === podcastId);
           setActivePodcastMP3(podcastData || null);
         } else {
           setActivePodcastMP3(null);

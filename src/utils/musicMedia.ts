@@ -1,6 +1,18 @@
-import type { MusicTrack } from '../types.ts';
-import { CLOUDINARY_MUSIC_TAGS, type CloudinaryMusicTagSource } from '../data/musicTags.ts';
+import type { MusicTrack, PodcastMP3 } from '../types.ts';
+import {
+  CLOUDINARY_MUSIC_TAGS,
+  CLOUDINARY_PODCAST_TAGS,
+  CLOUDINARY_FILLER_TAGS,
+  type CloudinaryMusicTagSource,
+  type CloudinaryPodcastTagSource,
+  type CloudinaryFillerTagSource,
+} from '../data/musicTags.ts';
+import { PODCASTS_MP3 } from '../data/podcastsMP3.ts';
+import { MICRO_PROGRAMS } from '../data/microPrograms.ts';
+import { SEPARATOR_AUDIOS } from '../data/separators.ts';
 import { GREETING_AUDIOS } from '../greetings.ts';
+
+const DEFAULT_PODCAST_COVER = 'https://res.cloudinary.com/ddmj6zevz/image/upload/v1777939872/Copilot_20260504_211025_nw8vlh.png';
 
 interface CloudinaryVideoListResponse {
   resources?: Array<{
@@ -83,17 +95,20 @@ const formatTrackTitle = (
   if (!baseName) {
     const lastSegment = resource.public_id.split('/').pop() || resource.public_id;
     const withoutRandomSuffix = lastSegment.replace(/_[a-z0-9]{5,7}$/i, '');
-    baseName = (withoutRandomSuffix || lastSegment)
+    const cleaned = (withoutRandomSuffix || lastSegment)
       .replace(/^(utomp3\.com|snapsave\.io|y2mate\.com)[_-]+/i, '')
       .replace(/[_-]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
+    baseName = cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : cleaned;
   }
 
   return labelPrefix ? `${labelPrefix}: ${baseName}` : baseName;
 };
 
-const resolveListUrl = (source: CloudinaryMusicTagSource): { url: string; cloudName: string } | null => {
+const resolveListUrl = (
+  source: Pick<CloudinaryMusicTagSource | CloudinaryPodcastTagSource | CloudinaryFillerTagSource, 'listUrl' | 'cloudName' | 'tag'>
+): { url: string; cloudName: string } | null => {
   if (source.listUrl && source.listUrl.trim().length > 0) {
     const cleanUrl = source.listUrl.trim();
     const match = cleanUrl.match(/res\.cloudinary\.com\/([^/]+)\//i);
@@ -254,5 +269,199 @@ export const loadGreetingsFromTag = async (): Promise<GreetingTagPools> => {
   cachedGreetingsResult = result;
   return result;
 };
+
+const SPANISH_LOWER_WORDS = new Set([
+  'a', 'al', 'con', 'de', 'del', 'e', 'el', 'en', 'la', 'las', 'los', 'o', 'para', 'por', 'sin', 'su', 'tu', 'un', 'una', 'vs', 'y'
+]);
+
+const formatPodcastTitle = (
+  resource: NonNullable<CloudinaryVideoListResponse['resources']>[number],
+  labelPrefix?: string
+): string => {
+  const customTitle =
+    resource.context?.custom?.title ||
+    resource.context?.custom?.caption ||
+    resource.context?.custom?.alt;
+
+  let baseName = customTitle?.trim();
+  if (!baseName) {
+    const rawTitle = formatTrackTitle(resource);
+    baseName = rawTitle
+      .split(' ')
+      .filter(Boolean)
+      .map((word, idx) => {
+        // Preservar siglas como BPS, BTC, IA, MP3
+        if (word.length >= 2 && word.length <= 5 && word === word.toUpperCase() && /[A-ZÁÉÍÓÚÑ]/.test(word)) {
+          return word;
+        }
+        const lower = word.toLowerCase();
+        if (idx > 0 && SPANISH_LOWER_WORDS.has(lower)) {
+          return lower;
+        }
+        return lower.charAt(0).toUpperCase() + lower.slice(1);
+      })
+      .join(' ');
+  }
+
+  return labelPrefix ? `${labelPrefix}: ${baseName}` : baseName;
+};
+
+export interface LoadedPodcastTagsResult {
+  podcasts: PodcastMP3[];
+  radioTracks: MusicTrack[];
+}
+
+let cachedPodcastsPromise: Promise<LoadedPodcastTagsResult> | null = null;
+
+/**
+ * Carga episodios de podcast MP3 desde los tags configurados en CLOUDINARY_PODCAST_TAGS
+ * (ej: `podcastmp3` en `dgvkbrgre`), evitando duplicados frente a `PODCASTS_MP3` y `MICRO_PROGRAMS`.
+ */
+export const loadPodcastsFromTags = async (): Promise<LoadedPodcastTagsResult> => {
+  if (cachedPodcastsPromise) return cachedPodcastsPromise;
+
+  cachedPodcastsPromise = (async () => {
+    if (CLOUDINARY_PODCAST_TAGS.length === 0) {
+      return { podcasts: [], radioTracks: [] };
+    }
+
+    const podcasts: PodcastMP3[] = [];
+    const radioTracks: MusicTrack[] = [];
+
+    const seenUrls = new Set<string>([
+      ...PODCASTS_MP3.map((p) => p.audioUrl),
+      ...MICRO_PROGRAMS.map((m) => m.audioUrl),
+    ]);
+
+    const seenKeys = new Set<string>();
+    for (const url of seenUrls) {
+      const k = normalizeTrackKey(url);
+      if (k) seenKeys.add(k);
+    }
+
+    await Promise.all(
+      CLOUDINARY_PODCAST_TAGS.map(async (source) => {
+        const resolved = resolveListUrl(source);
+        if (!resolved || !resolved.cloudName) return;
+
+        try {
+          const res = await fetch(resolved.url);
+          if (!res.ok) return;
+          const data = (await res.json()) as CloudinaryVideoListResponse;
+          if (!data.resources || data.resources.length === 0) return;
+
+          data.resources.forEach((item, idx) => {
+            const versionSegment = item.version ? `v${item.version}/` : '';
+            const encodedId = item.public_id
+              .split('/')
+              .map((seg) => encodeURIComponent(seg))
+              .join('/');
+            const ext = item.format ? `.${item.format}` : '.mp3';
+            const audioUrl = `https://res.cloudinary.com/${resolved.cloudName}/video/upload/${versionSegment}${encodedId}${ext}`;
+
+            if (seenUrls.has(audioUrl)) return;
+            const key = normalizeTrackKey(audioUrl);
+            if (key && seenKeys.has(key)) return;
+
+            seenUrls.add(audioUrl);
+            if (key) seenKeys.add(key);
+
+            const title = formatPodcastTitle(item, source.labelPrefix);
+            const podId = `tag_${source.id}_${idx + 1}`;
+            const artist = 'Podcast MP3 • El Nexo Digital';
+
+            podcasts.push({
+              id: podId,
+              title,
+              artist,
+              description: `Episodio de El Nexo Digital: ${title}.`,
+              audioUrl,
+              coverUrl: DEFAULT_PODCAST_COVER,
+            });
+
+            radioTracks.push({
+              id: `podcast_mp3_${podId}`,
+              url: audioUrl,
+              description: `PODCAST: ${title} (${artist})`,
+            });
+          });
+        } catch {
+          // Silencioso: si falla una cuenta o tag, no interrumpe la radio ni los podcasts estáticos
+        }
+      })
+    );
+
+    return { podcasts, radioTracks };
+  })();
+
+  return cachedPodcastsPromise;
+};
+
+let cachedFillersPromise: Promise<MusicTrack[]> | null = null;
+
+/**
+ * Carga voces de relleno / separadores aleatorios desde CLOUDINARY_FILLER_TAGS
+ * (ej: `vocesderelleno` en `dgvkbrgre`), deduplicando frente a `SEPARATOR_AUDIOS`.
+ */
+export const loadFillerVoicesFromTags = async (): Promise<MusicTrack[]> => {
+  if (cachedFillersPromise) return cachedFillersPromise;
+
+  cachedFillersPromise = (async () => {
+    if (CLOUDINARY_FILLER_TAGS.length === 0) return [];
+
+    const fillers: MusicTrack[] = [];
+    const seenUrls = new Set<string>(SEPARATOR_AUDIOS);
+    const seenKeys = new Set<string>();
+    for (const url of SEPARATOR_AUDIOS) {
+      const k = normalizeTrackKey(url);
+      if (k) seenKeys.add(k);
+    }
+
+    await Promise.all(
+      CLOUDINARY_FILLER_TAGS.map(async (source) => {
+        const resolved = resolveListUrl(source);
+        if (!resolved || !resolved.cloudName) return;
+
+        try {
+          const res = await fetch(resolved.url);
+          if (!res.ok) return;
+          const data = (await res.json()) as CloudinaryVideoListResponse;
+          if (!data.resources || data.resources.length === 0) return;
+
+          data.resources.forEach((item, idx) => {
+            const versionSegment = item.version ? `v${item.version}/` : '';
+            const encodedId = item.public_id
+              .split('/')
+              .map((seg) => encodeURIComponent(seg))
+              .join('/');
+            const ext = item.format ? `.${item.format}` : '.mp3';
+            const url = `https://res.cloudinary.com/${resolved.cloudName}/video/upload/${versionSegment}${encodedId}${ext}`;
+
+            if (seenUrls.has(url)) return;
+            const key = normalizeTrackKey(url);
+            if (key && seenKeys.has(key)) return;
+
+            seenUrls.add(url);
+            if (key) seenKeys.add(key);
+
+            fillers.push({
+              id: `filler_${source.id}_${idx + 1}`,
+              url,
+              description: formatTrackTitle(item, source.labelPrefix || 'Sintonía El Nexo'),
+            });
+          });
+        } catch {
+          // Silencioso: si falla la red, continúan los separadores estáticos
+        }
+      })
+    );
+
+    return fillers;
+  })();
+
+  return cachedFillersPromise;
+};
+
+
 
 

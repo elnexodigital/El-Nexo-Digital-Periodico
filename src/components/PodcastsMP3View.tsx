@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { 
   ArrowLeft, 
   Headphones, 
@@ -19,6 +19,7 @@ import {
 import { PODCASTS_MP3 } from '../data/podcastsMP3.ts';
 import { EXCLUSIVE_COLLECTIONS, ExclusiveCollection } from '../data/exclusiveCollections.ts';
 import { LIBRARY_CONTENT } from '../data/libraryContent.ts';
+import { loadPodcastsFromTags } from '../utils/musicMedia.ts';
 import LibraryDetailModal from './LibraryDetailModal.tsx';
 import type { PodcastMP3, LibraryItem } from '../types.ts';
 
@@ -40,6 +41,21 @@ const PodcastsMP3View: React.FC<PodcastsMP3ViewProps> = ({ onBack }) => {
 
   // Modal para ver dossier y fuentes exclusivas
   const [selectedLibraryDoc, setSelectedLibraryDoc] = useState<LibraryItem | null>(null);
+  const [tagPodcasts, setTagPodcasts] = useState<PodcastMP3[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadPodcastsFromTags().then(({ podcasts }) => {
+      if (!cancelled && podcasts.length > 0) {
+        setTagPodcasts(podcasts);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const allPodcasts = useMemo(() => [...tagPodcasts, ...PODCASTS_MP3], [tagPodcasts]);
 
   // Filtro de colecciones
   const filteredCollections = EXCLUSIVE_COLLECTIONS.filter(col =>
@@ -49,8 +65,11 @@ const PodcastsMP3View: React.FC<PodcastsMP3ViewProps> = ({ onBack }) => {
     col.tracks.some(t => t.title.toLowerCase().includes(searchTerm.toLowerCase()) || t.description.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
-  // Filtro de microprogramas individuales
-  const microprogramas = PODCASTS_MP3.filter(p => !p.title.startsWith('[Colección Exclusiva]'));
+  // Filtro de episodios y microprogramas individuales
+  const microprogramas = useMemo(
+    () => allPodcasts.filter(p => !p.title.startsWith('[Colección Exclusiva]')),
+    [allPodcasts]
+  );
   const filteredMicroprogramas = microprogramas.filter(p =>
     p.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
     p.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -58,7 +77,7 @@ const PodcastsMP3View: React.FC<PodcastsMP3ViewProps> = ({ onBack }) => {
   );
 
   // Todos los elementos planos para tab "todos"
-  const allFiltered = PODCASTS_MP3.filter(p =>
+  const allFiltered = allPodcasts.filter(p =>
     p.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
     p.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
     p.artist.toLowerCase().includes(searchTerm.toLowerCase())
@@ -357,7 +376,7 @@ const PodcastsMP3View: React.FC<PodcastsMP3ViewProps> = ({ onBack }) => {
           }`}
         >
           <Headphones size={14} />
-          <span>Microprogramas de Radio ({microprogramas.length})</span>
+          <span>Podcasts y Microprogramas ({microprogramas.length})</span>
         </button>
 
         <button
@@ -369,7 +388,7 @@ const PodcastsMP3View: React.FC<PodcastsMP3ViewProps> = ({ onBack }) => {
           }`}
         >
           <Layers size={14} />
-          <span>Todos los Audios ({PODCASTS_MP3.length})</span>
+          <span>Todos los Audios ({allPodcasts.length})</span>
         </button>
       </div>
 
@@ -596,7 +615,7 @@ const PodcastsMP3View: React.FC<PodcastsMP3ViewProps> = ({ onBack }) => {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-mono uppercase tracking-widest text-stone-400 font-bold">
-              Microprogramas de Radio ({filteredMicroprogramas.length})
+              Podcasts y Microprogramas ({filteredMicroprogramas.length})
             </span>
             <span className="text-[11px] text-stone-500 font-mono">
               Toca cualquier episodio para escuchar

@@ -1,7 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Search, X, ArrowRight, Sparkles } from 'lucide-react';
 import { searchByContext, type SearchResultItem } from '../utils/searchEngine.ts';
-import type { AppView } from '../types.ts';
+import { loadPodcastsFromTags, loadMusicTracksFromTags, normalizeTrackKey, deduplicateTracks } from '../utils/musicMedia.ts';
+import { LEO_CASTRILLO_TRACKS } from '../data/leoCastrillo.ts';
+import type { AppView, PodcastMP3, MusicTrack } from '../types.ts';
 
 interface GlobalSearchModalProps {
   isOpen: boolean;
@@ -22,10 +24,32 @@ const POPULAR_TOPICS = [
 
 const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, onClose, onNavigate }) => {
   const [query, setQuery] = useState('');
+  const [tagPodcasts, setTagPodcasts] = useState<PodcastMP3[]>([]);
+  const [tagLeoTracks, setTagLeoTracks] = useState<MusicTrack[]>([]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    Promise.all([loadPodcastsFromTags(), loadMusicTracksFromTags()]).then(([podRes, musicRes]) => {
+      if (cancelled) return;
+      if (podRes.podcasts.length > 0) {
+        setTagPodcasts(podRes.podcasts);
+      }
+      if (musicRes.leo.length > 0) {
+        const existingLeoKeys = new Set(
+          LEO_CASTRILLO_TRACKS.map(t => normalizeTrackKey(t.url)).filter(Boolean)
+        );
+        setTagLeoTracks(deduplicateTracks(musicRes.leo, existingLeoKeys));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
 
   const results = useMemo(() => {
-    return searchByContext(query);
-  }, [query]);
+    return searchByContext(query, tagPodcasts, tagLeoTracks);
+  }, [query, tagPodcasts, tagLeoTracks]);
 
   if (!isOpen) return null;
 

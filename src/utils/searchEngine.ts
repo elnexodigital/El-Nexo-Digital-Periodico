@@ -2,7 +2,7 @@ import { PODCASTS_MP3 } from '../data/podcastsMP3.ts';
 import { VIDEO_PODCASTS } from '../data/podcasts.ts';
 import { LEO_CASTRILLO_TRACKS } from '../data/leoCastrillo.ts';
 import { EVENT_ALBUMS } from '../data/eventAlbums.ts';
-import type { AppView } from '../types.ts';
+import type { AppView, PodcastMP3 } from '../types.ts';
 
 export interface SearchResultItem {
   id: string;
@@ -277,15 +277,42 @@ export const ALL_CONTENT_INDEX: SearchResultItem[] = [
 ];
 
 // Motor de búsqueda contextual con puntaje de relevancia (Relevance Score)
-export const searchByContext = (query: string): SearchResultItem[] => {
+export const searchByContext = (
+  query: string,
+  extraPodcasts: PodcastMP3[] = [],
+  extraLeoTracks: { id: string; url: string; description: string }[] = []
+): SearchResultItem[] => {
   if (!query || query.trim().length === 0) return [];
 
   const rawTokens = normalizeText(query).split(/\s+/).filter(Boolean);
   if (rawTokens.length === 0) return [];
 
+  const dynamicPodcastItems: SearchResultItem[] = extraPodcasts.map(mp => ({
+    id: mp.id,
+    title: mp.title,
+    category: 'Podcast MP3',
+    targetView: 'podcasts-mp3' as AppView,
+    description: mp.description,
+    tags: ['audio', 'podcast', 'radio', 'el nexo digital', 'mp3'],
+    audioUrl: mp.audioUrl,
+    coverUrl: mp.coverUrl
+  }));
+
+  const dynamicMusicItems: SearchResultItem[] = extraLeoTracks.map(track => ({
+    id: track.id,
+    title: track.description,
+    category: 'Música del Nexo',
+    targetView: 'musica' as AppView,
+    description: `Composición musical original de Leo Castrillo para El Nexo Digital. ${track.description}`,
+    tags: ['musica', 'leo castrillo', 'sonido', 'melodia', 'cancion', 'uruguay', 'lacaze'],
+    audioUrl: track.url
+  }));
+
+  const dynamicItems = [...dynamicPodcastItems, ...dynamicMusicItems];
+  const searchIndex = dynamicItems.length > 0 ? [...dynamicItems, ...ALL_CONTENT_INDEX] : ALL_CONTENT_INDEX;
   const results: { item: SearchResultItem; score: number }[] = [];
 
-  for (const item of ALL_CONTENT_INDEX) {
+  for (const item of searchIndex) {
     const normTitle = normalizeText(item.title);
     const normDesc = normalizeText(item.description);
     const normCategory = normalizeText(item.category);
