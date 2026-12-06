@@ -99,7 +99,6 @@ export const ALL_CONTENT_INDEX: SearchResultItem[] = [
     targetView: 'reportajes',
     description: 'Evolución y trascendencia de las plantas de celulosa: soberanía, economía y tensiones ambientales.',
     tags: ['celulosa', 'upm', 'papel', 'rio negro', 'medio ambiente', 'economia', 'soberania', 'bosques', 'industria', 'contaminacion', 'uruguay'],
-    url: 'https://res.cloudinary.com/dnauavz56/raw/upload/Evoluci%C3%B3n_y_Trascendencia_de_la_Industria_de_Celulosa_en_Uruguay_Un_An%C3%A1lisis_Multidimensional_sobre_el_Desarrollo_la_Soberan%C3%ADa_y_el_Impacto_Socioambiental_y8opdq.docx',
     coverUrl: 'https://images.unsplash.com/photo-1513828583688-c52646db42da?auto=format&fit=crop&q=80&w=600'
   },
 
@@ -123,7 +122,6 @@ export const ALL_CONTENT_INDEX: SearchResultItem[] = [
     description: 'Realismo mágico, soledad y violencia en Macondo. Análisis exhaustivo de la obra cumbre de Gabriel García Márquez.',
     tags: ['garcia marquez', 'macondo', 'realismo magico', 'colombia', 'soledad', 'literatura', 'violencia', 'buendia', 'novela latinoamericana'],
     pdfUrl: 'https://res.cloudinary.com/dnauavz56/image/upload/La_urdimbre_de_Macondo__Realismo_M%C3%A1gico_Soledad_y_Violencia_en_la_obra_de_Gabriel_Garc%C3%ADa_M%C3%A1rquez_i2pfte.pdf',
-    videoUrl: 'https://res.cloudinary.com/dnauavz56/video/upload/Cien_a%C3%B1os_de_controversia_ubapnm.mp4',
     coverUrl: 'https://res.cloudinary.com/dnauavz56/image/upload/100_de_solewdad_mc91i5.webp'
   },
 
@@ -136,7 +134,6 @@ export const ALL_CONTENT_INDEX: SearchResultItem[] = [
     description: 'Filósofo y ensayista francés: la noción de gasto improductivo, el erotismo y el pensamiento de los límites.',
     tags: ['bataille', 'filosofia', 'erotismo', 'francia', 'gasto', 'soberania', 'sociologia', 'muerte', 'transgresion', 'pensamiento'],
     pdfUrl: 'https://res.cloudinary.com/dnauavz56/image/upload/Investigaci%C3%B3n_sobre_Georges_Bataille_1_g1sjkw.pdf',
-    audioUrl: 'https://res.cloudinary.com/dgb6icyzx/video/upload/Bataille_Gasto_El_Sol_Erotismo_Fascismo_jhajdd.mp3',
     coverUrl: 'https://res.cloudinary.com/dnauavz56/image/upload/bataille_chwzaq.png'
   },
 
@@ -167,8 +164,7 @@ export const ALL_CONTENT_INDEX: SearchResultItem[] = [
     category: 'Documentos',
     targetView: 'documentos',
     description: 'Investigación completa sobre desarrollo, plantas de celulosa, recursos hídricos, impacto ambiental y soberanía territorial.',
-    tags: ['documentos', 'celulosa', 'docx', 'upm', 'investigacion', 'soberania', 'ambiente', 'rio negro', 'recursos', 'descargar', 'papelera'],
-    pdfUrl: 'https://res.cloudinary.com/dnauavz56/raw/upload/Evoluci%C3%B3n_y_Trascendencia_de_la_Industria_de_Celulosa_en_Uruguay_Un_An%C3%A1lisis_Multidimensional_sobre_el_Desarrollo_la_Soberan%C3%ADa_y_el_Impacto_Socioambiental_y8opdq.docx'
+    tags: ['documentos', 'celulosa', 'upm', 'investigacion', 'soberania', 'ambiente', 'rio negro', 'recursos', 'papelera']
   },
   {
     id: 'doc_bataille_dossier',
@@ -190,12 +186,11 @@ export const ALL_CONTENT_INDEX: SearchResultItem[] = [
   },
   {
     id: 'doc_lunar_artemis',
-    title: 'Exploración Lunar: Del Apolo a Artemis (Ensayo Completo)',
+    title: 'Exploración Lunar: Del Apolo a Artemis',
     category: 'Documentos',
     targetView: 'documentos',
     description: 'Investigación sobre la nueva carrera espacial, la geopolítica de los recursos lunares y el ego colectivo humano.',
-    tags: ['documentos', 'luna', 'artemis', 'apolo', 'espacio', 'ciencia', 'geopolitica', 'docx', 'investigacion', 'tecnologia'],
-    pdfUrl: 'https://res.cloudinary.com/dnauavz56/raw/upload/Exploraci%C3%B3n_Lunar_Apolo_a_Artemis_tc7zwm.docx'
+    tags: ['documentos', 'luna', 'artemis', 'apolo', 'espacio', 'ciencia', 'geopolitica', 'investigacion', 'tecnologia']
   },
   {
     id: 'doc_hesse_guia',

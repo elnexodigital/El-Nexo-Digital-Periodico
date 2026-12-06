@@ -1,5 +1,5 @@
-
 import React from 'react';
+import { Mic } from 'lucide-react';
 
 interface FloatingPodcastButtonProps {
   onClick: () => void;
@@ -25,13 +25,9 @@ const FloatingPodcastButton: React.FC<FloatingPodcastButtonProps> = ({ onClick }
           </text>
         </svg>
 
-        {/* Inner Image with Pulse Animation */}
-        <div className="w-[70%] h-[70%] rounded-full animate-pulse-slow bg-white">
-            <img
-                src="https://res.cloudinary.com/dnauavz56/image/upload/f_auto,q_auto:good/Generated_Image_September_02__2025_-_1_54PM-removebg-preview_fpoafd.png"
-                alt="Abrir podcast del día"
-                className="w-full h-full object-cover rounded-full"
-            />
+        {/* Inner Icon Badge */}
+        <div className="w-[70%] h-[70%] rounded-full animate-pulse-slow bg-stone-950 border-2 border-amber-400/70 flex items-center justify-center text-amber-400 shadow-inner">
+          <Mic className="w-8 h-8 md:w-10 md:h-10" />
         </div>
       </div>
     </button>

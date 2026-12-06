@@ -1,33 +1,6 @@
-
+// Nota: Se limpiaron 19 URLs antiguas de Cloudinary (dgb6icyzx) que devolvían error 404
+// y se dejó una sola referencia limpia del logo institucional para evitar bucles o repeticiones seguidas.
 export const SEPARATOR_AUDIOS: string[] = [
-  'https://res.cloudinary.com/dgb6icyzx/video/upload/6_vgib96.mp3',
-  'https://res.cloudinary.com/dgb6icyzx/video/upload/5_adspov.mp3',
-  'https://res.cloudinary.com/dgb6icyzx/video/upload/1_nghc1y.mp3',
-  'https://res.cloudinary.com/dgb6icyzx/video/upload/2_f8szz9.mp3',
-  'https://res.cloudinary.com/dgb6icyzx/video/upload/3_m4xv5e.mp3',
-  'https://res.cloudinary.com/dgb6icyzx/video/upload/sepia_r2xzgo.mp3',
-  'https://res.cloudinary.com/dgb6icyzx/video/upload/par%C3%B3_y_pens%C3%B3_jssbs2.mp3',
-  'https://res.cloudinary.com/dgb6icyzx/video/upload/nexo_inteli_arti_grace_uurxht.mp3',
-  'https://res.cloudinary.com/dgb6icyzx/video/upload/musica_verguenza_s3chpg.mp3',
-  'https://res.cloudinary.com/dgb6icyzx/video/upload/musica_para_descubrir_gilldq.mp3',
-  'https://res.cloudinary.com/dgb6icyzx/video/upload/mantra2_xxutbo.mp3',
-  'https://res.cloudinary.com/dgb6icyzx/video/upload/manera_de_actuar_drjhds.mp3',
-  'https://res.cloudinary.com/dgb6icyzx/video/upload/lo_escuchaste_i95ajq.mp3',
-  'https://res.cloudinary.com/dgb6icyzx/video/upload/hoy_es_el_dia_2_czsrns.mp3',
-  'https://res.cloudinary.com/dgb6icyzx/video/upload/exclusivo_del_nexo_nicolle_gxsl68.mp3',
-  'https://res.cloudinary.com/dgb6icyzx/video/upload/entropia_edward_sbpcig.mp3',
-  'https://res.cloudinary.com/dgb6icyzx/video/upload/eclecticos_nicole_lbmh1d.mp3',
-  'https://res.cloudinary.com/dgb6icyzx/video/upload/dame_mas_musica_vfqgr3.mp3',
-  'https://res.cloudinary.com/dgb6icyzx/video/upload/atrapados_en_la_distraccion_obkcvy.mp3',
-  // Audio logo de el nexo digital (Nicolle) - Added multiple times for higher frequency
-  'https://res.cloudinary.com/ddmj6zevz/video/upload/v1757900327/el_nexo_digital_nicolle_egtjoc.mp3',
-  'https://res.cloudinary.com/ddmj6zevz/video/upload/v1757900327/el_nexo_digital_nicolle_egtjoc.mp3',
-  'https://res.cloudinary.com/ddmj6zevz/video/upload/v1757900327/el_nexo_digital_nicolle_egtjoc.mp3',
-  'https://res.cloudinary.com/ddmj6zevz/video/upload/v1757900327/el_nexo_digital_nicolle_egtjoc.mp3',
-  'https://res.cloudinary.com/ddmj6zevz/video/upload/v1757900327/el_nexo_digital_nicolle_egtjoc.mp3',
-  'https://res.cloudinary.com/ddmj6zevz/video/upload/v1757900327/el_nexo_digital_nicolle_egtjoc.mp3',
-  'https://res.cloudinary.com/ddmj6zevz/video/upload/v1757900327/el_nexo_digital_nicolle_egtjoc.mp3',
-  'https://res.cloudinary.com/ddmj6zevz/video/upload/v1757900327/el_nexo_digital_nicolle_egtjoc.mp3',
-  'https://res.cloudinary.com/ddmj6zevz/video/upload/v1757900327/el_nexo_digital_nicolle_egtjoc.mp3',
   'https://res.cloudinary.com/ddmj6zevz/video/upload/v1757900327/el_nexo_digital_nicolle_egtjoc.mp3',
 ];
+

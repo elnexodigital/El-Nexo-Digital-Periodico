@@ -134,7 +134,7 @@ export const getDocumentosRows = (): InventoryRow[] => {
       Descripcion_O_Resena: 'La carta encíclica Magnifica Humanitas («Magnífica humanidad»), promulgada por el papa León XIV, aborda de forma sistemática las implicaciones éticas, antropocéntricas y sociales de la IA frente al paradigma tecnocrático.',
       Formato: 'Dossier Pontificio / PDF Documental & Playlist',
       Enlace_Multimedia: 'https://www.youtube.com/playlist?list=PLRkKe7b6h28Y',
-      Enlace_Portada_O_Doc: 'https://res.cloudinary.com/ddmj6zevz/image/upload/Enc%C3%ADclica_Magnifica_Humanitas_Le%C3%B3n_XIV_jkuprb.pdf',
+      Enlace_Portada_O_Doc: 'https://res.cloudinary.com/ddmj6zevz/image/upload/v1792337920/Man_reading_book_in_living_2K_20261007232437_bacsnv.jpg',
       Fecha_O_Edicion: 'Mayo, 2026',
       Fuentes_O_Notas: 'Doctrina Social de la Iglesia • Análisis Gemini & El Nexo Digital'
     },
@@ -156,8 +156,8 @@ export const getDocumentosRows = (): InventoryRow[] => {
       Titulo: 'Evolución y Trascendencia de la Industria de Celulosa en Uruguay',
       Autor_O_Artista: 'Archivo El Nexo Digital',
       Descripcion_O_Resena: 'Un análisis multidimensional sobre el desarrollo, la soberanía territorial y el impacto socioambiental de las plantas de celulosa.',
-      Formato: 'Documento Word (.docx)',
-      Enlace_Multimedia: 'https://res.cloudinary.com/dnauavz56/raw/upload/Evoluci%C3%B3n_y_Trascendencia_de_la_Industria_de_Celulosa_en_Uruguay_Un_An%C3%A1lisis_Multidimensional_sobre_el_Desarrollo_la_Soberan%C3%ADa_y_el_Impacto_Socioambiental_y8opdq.docx',
+      Formato: 'Archivo Editorial',
+      Enlace_Multimedia: '',
       Enlace_Portada_O_Doc: 'https://images.unsplash.com/photo-1513828583688-c52646db42da?auto=format&fit=crop&q=80&w=600',
       Fecha_O_Edicion: 'Febrero, 2025',
       Fuentes_O_Notas: 'Investigación sobre soberanía y recursos naturales'
@@ -168,8 +168,8 @@ export const getDocumentosRows = (): InventoryRow[] => {
       Titulo: 'Exploración Lunar: Del Apolo a Artemis',
       Autor_O_Artista: 'Archivo El Nexo Digital',
       Descripcion_O_Resena: 'Análisis exhaustivo sobre la reconfiguración del ego colectivo humano y la geopolítica de los recursos espaciales.',
-      Formato: 'Documento Word (.docx)',
-      Enlace_Multimedia: 'https://res.cloudinary.com/dnauavz56/raw/upload/Exploraci%C3%B3n_Lunar_Apolo_a_Artemis_tc7zwm.docx',
+      Formato: 'Archivo Editorial',
+      Enlace_Multimedia: '',
       Enlace_Portada_O_Doc: 'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?auto=format&fit=crop&q=80&w=600',
       Fecha_O_Edicion: 'Febrero, 2025',
       Fuentes_O_Notas: 'Investigación General de El Nexo Digital'

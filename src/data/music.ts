@@ -10,18 +10,19 @@ import { PODCASTS_MP3 } from './podcastsMP3.ts';
 import { COMMERCIAL_JINGLES } from './jingles.ts';
 import { SEPARATOR_AUDIOS } from './separators.ts';
 import { MICRO_PROGRAMS } from './microPrograms.ts';
+import { deduplicateTracks } from '../utils/musicMedia.ts';
 
 export { LEO_MUSIC_INTRO_URLS };
 
-export const ONLY_GENERAL = [
+export const ONLY_GENERAL = deduplicateTracks([
   ...MUSIC_LIST_1,
   ...MUSIC_LIST_2,
   ...MUSIC_LIST_3,
   ...MUSIC_LIST_4,
   ...MUSIC_LIST_5,
   ...MUSIC_LIST_6
-];
-export const ONLY_LEO = LEO_CASTRILLO_TRACKS;
+]);
+export const ONLY_LEO = deduplicateTracks(LEO_CASTRILLO_TRACKS);
 
 // Podcasts puros (excluyendo microprogramas para evitar duplicaciones indeseadas en la rotación)
 export const ONLY_PODCASTS: MusicTrack[] = PODCASTS_MP3

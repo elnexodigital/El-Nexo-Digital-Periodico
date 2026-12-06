@@ -15,6 +15,7 @@ import {
   COLLECTIONS_PROMO_TRACK
 } from '../data/music.ts';
 import { PODCASTS_MP3 } from '../data/podcastsMP3.ts';
+import { loadMusicTracksFromTags, loadGreetingsFromTag, normalizeTrackKey, deduplicateTracks, type GreetingTagPools } from '../utils/musicMedia.ts';
 
 interface HeaderProps {
   currentView: string;
@@ -102,11 +103,11 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
   const [isGreetingPlaying, setIsGreetingPlaying] = useState(false);
   const [videoQueue, setVideoQueue] = useState(() => shuffleArray(VIDEO_URLS));
   const [musicQueue, setMusicQueue] = useState<MusicTrack[]>([]);
+  const [trackInstanceSeq, setTrackInstanceSeq] = useState(0);
   const [hasGreetingPlayed, setHasGreetingPlayed] = useState(false);
   const [playedBroadcasts, setPlayedBroadcasts] = useState<Record<number, boolean>>({});
   const [activeBroadcast, setActiveBroadcast] = useState<NewsBroadcast | null>(null);
   const [activePodcastMP3, setActivePodcastMP3] = useState<PodcastMP3 | null>(null);
-  const [blacklistedTracks, setBlacklistedTracks] = useState<Set<string>>(new Set());
 
   const audioRef = useRef<HTMLAudioElement>(null);
   const greetingAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -118,6 +119,17 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
   const musicVolumeRef = useRef(1.0);
 
   const recentVideosRef = useRef<string[]>([]);
+  const extraMusicRef = useRef<{ general: MusicTrack[]; leo: MusicTrack[] }>({ general: [], leo: [] });
+  const extraGreetingsRef = useRef<GreetingTagPools>({ morning: [], afternoon: [], night: [], anytime: [] });
+  const greetingBagsRef = useRef<{ morning: string[]; afternoon: string[]; night: string[] }>({
+    morning: [],
+    afternoon: [],
+    night: []
+  });
+  const greetingSlotCounterRef = useRef(0);
+  const failedUrlsRef = useRef<Set<string>>(new Set());
+  const handlingErrorUrlRef = useRef<string>('');
+  const consecutiveSkipsRef = useRef<{ count: number; windowStart: number }>({ count: 0, windowStart: 0 });
 
   const activePodcastMP3Ref = useRef(activePodcastMP3);
   useEffect(() => {
@@ -135,115 +147,222 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
     return () => clearInterval(interval);
   }, []);
 
-  useEffect(() => {
-    const balancedQueue = generateBalancedQueue();
-    setMusicQueue(balancedQueue);
+  const getGreetingTimeOfDay = useCallback((): 'morning' | 'afternoon' | 'night' => {
+    const hours = new Date().getHours();
+    if (hours >= 6 && hours < 12) return 'morning';
+    if (hours >= 12 && hours < 19) return 'afternoon';
+    return 'night';
   }, []);
 
+  const pickTimeAwareGreetingUrl = useCallback((avoidUrl?: string): { url: string; slot: 'morning' | 'afternoon' | 'night' } | null => {
+    const slot = getGreetingTimeOfDay();
+    const failed = failedUrlsRef.current;
+
+    const mergedPool = Array.from(
+      new Set([
+        ...(GREETING_AUDIOS[slot] || []),
+        ...(extraGreetingsRef.current[slot] || []),
+        ...(extraGreetingsRef.current.anytime || [])
+      ])
+    ).filter(u => u && !failed.has(u));
+
+    if (mergedPool.length === 0) return null;
+
+    let bag = greetingBagsRef.current[slot].filter(u => mergedPool.includes(u) && !failed.has(u));
+    if (bag.length === 0) {
+      bag = shuffleArray(mergedPool);
+    }
+
+    if (avoidUrl && bag.length > 1 && bag[0] === avoidUrl) {
+      const first = bag.shift();
+      if (first) bag.push(first);
+    }
+
+    const picked = bag.shift();
+    greetingBagsRef.current[slot] = bag;
+    return picked ? { url: picked, slot } : null;
+  }, [getGreetingTimeOfDay]);
+
+  const buildTimeAwareGreetingTrack = useCallback((avoidUrl?: string): MusicTrack | null => {
+    const picked = pickTimeAwareGreetingUrl(avoidUrl);
+    if (!picked) return null;
+    greetingSlotCounterRef.current += 1;
+    const labelMap = {
+      morning: 'SALUDO DE MAÑANA — El Nexo Digital',
+      afternoon: 'SALUDO DE TARDE — El Nexo Digital',
+      night: 'SALUDO DE NOCHE — El Nexo Digital'
+    };
+    return {
+      id: `greeting_dynamic_${greetingSlotCounterRef.current}`,
+      url: picked.url,
+      description: labelMap[picked.slot]
+    };
+  }, [pickTimeAwareGreetingUrl]);
+
   // Función para generar una cola de reproducción balanceada (Reloj de Radio)
-  const generateBalancedQueue = () => {
+  const generateBalancedQueue = useCallback((): MusicTrack[] => {
     const queue: MusicTrack[] = [];
-    const generalMusic = shuffleArray([...ONLY_GENERAL]);
-    const leoMusic = shuffleArray([...ONLY_LEO]);
-    const podcasts = shuffleArray([...ONLY_PODCASTS]);
-    const microprograms = shuffleArray([...ONLY_MICROPROGRAMS]);
-    const jingles = shuffleArray([...ONLY_JINGLES]);
-    const separators = shuffleArray([...ONLY_SEPARATORS]);
-    const promoSpot = COLLECTIONS_PROMO_TRACK;
-    const allGreetingUrls = [
-      ...(GREETING_AUDIOS.morning || []),
-      ...(GREETING_AUDIOS.afternoon || []),
-      ...(GREETING_AUDIOS.night || [])
-    ];
+    const failedUrls = failedUrlsRef.current;
 
-    const greetings = shuffleArray([...allGreetingUrls.map((url: string, i: number) => ({
-      id: `greeting_${i}`,
-      url,
-      description: 'SALUDO - El Nexo Digital'
-    }))]);
+    const filterWorking = (list: MusicTrack[]) => list.filter(t => t.url && !failedUrls.has(t.url));
 
-    // Pools de rotación que se recargan barajados al agotarse
+    const existingGeneralKeys = new Set(ONLY_GENERAL.map(t => normalizeTrackKey(t.url)).filter(Boolean));
+    const existingLeoKeys = new Set(ONLY_LEO.map(t => normalizeTrackKey(t.url)).filter(Boolean));
+
+    const generalMusic = shuffleArray(
+      filterWorking([
+        ...ONLY_GENERAL,
+        ...deduplicateTracks(extraMusicRef.current.general, existingGeneralKeys)
+      ])
+    );
+    const leoMusic = shuffleArray(
+      filterWorking([
+        ...ONLY_LEO,
+        ...deduplicateTracks(extraMusicRef.current.leo, existingLeoKeys)
+      ])
+    );
+    const podcasts = shuffleArray(filterWorking(ONLY_PODCASTS));
+    const microprograms = shuffleArray(filterWorking(ONLY_MICROPROGRAMS));
+    const jingles = shuffleArray(deduplicateTracks(filterWorking(ONLY_JINGLES)));
+    const separators = shuffleArray(deduplicateTracks(filterWorking(ONLY_SEPARATORS)));
+    const promoSpot = !failedUrls.has(COLLECTIONS_PROMO_SPOT_URL()) ? COLLECTIONS_PROMO_TRACK : null;
+
     let gPool = [...generalMusic];
     let lPool = [...leoMusic];
     let pPool = [...podcasts];
     let mPool = [...microprograms];
     let jPool = [...jingles];
     let sPool = [...separators];
-    let grPool = [...greetings];
 
-    const getNext = (pool: MusicTrack[], source: MusicTrack[]) => {
+    const pushSafe = (track: MusicTrack | null) => {
+      if (!track || !track.url || failedUrls.has(track.url)) return;
+      const last = queue[queue.length - 1];
+      if (last) {
+        if (last.url === track.url) return;
+        const lastKey = normalizeTrackKey(last.url);
+        const nextKey = normalizeTrackKey(track.url);
+        if (lastKey && nextKey && lastKey === nextKey) return;
+      }
+      queue.push(track);
+    };
+
+    const getNext = (pool: MusicTrack[], source: MusicTrack[]): MusicTrack | null => {
       if (source.length === 0) return null;
       if (pool.length === 0) {
         pool.push(...shuffleArray([...source]));
+        const last = queue[queue.length - 1];
+        if (last && pool.length > 1) {
+          const lastKey = normalizeTrackKey(last.url);
+          if (pool[0].url === last.url || (lastKey && normalizeTrackKey(pool[0].url) === lastKey)) {
+            const first = pool.shift();
+            if (first) pool.push(first);
+          }
+        }
       }
       return pool.shift() || null;
     };
 
-    // Generamos 60 bloques (~24 horas completas de rotación variada y balanceada)
+    function COLLECTIONS_PROMO_SPOT_URL() {
+      return COLLECTIONS_PROMO_TRACK.url;
+    }
+
+    // Generamos 60 bloques de programación variada
     for (let i = 0; i < 60; i++) {
-      // 1. Identidad de estación (Separador / Sintonía)
-      const sep = getNext(sPool, separators);
-      if (sep) queue.push(sep);
+      // 1. Siempre abrimos cada bloque con música variada (así el usuario escucha música al instante al dar Play)
+      pushSafe(getNext(gPool, generalMusic));
 
-      // 2. Bloque musical inicial (1 canción variada)
-      const gm1 = getNext(gPool, generalMusic);
-      if (gm1) queue.push(gm1);
-
-      // 3. CONTENIDO PRINCIPAL: PODCASTS & COLECCIONES
-      // En bloques pares (0, 2, 4...): Podcast MP3 garantizado (más de 120 disponibles)
+      // 2. Contenido central: Podcast MP3 o Música de Leo Castrillo alternados
       if (i % 2 === 0) {
         const pod = getNext(pPool, podcasts);
         if (pod) {
-          queue.push(pod);
-          // Spot promocional de Colecciones de vez en cuando tras el podcast (cada 2 podcasts)
-          if (i % 4 === 0) {
-            queue.push(promoSpot);
+          pushSafe(pod);
+          if (i % 4 === 0 && promoSpot) {
+            pushSafe(promoSpot);
           }
         }
       } else {
-        // En bloques impares: Música propia de Leo Castrillo
-        const leo = getNext(lPool, leoMusic);
-        if (leo) queue.push(leo);
+        pushSafe(getNext(lPool, leoMusic));
       }
 
-      // 4. Bloque musical intermedio (1 canción)
-      const gm2 = getNext(gPool, generalMusic);
-      if (gm2) queue.push(gm2);
+      // 3. Bloque musical intermedio
+      pushSafe(getNext(gPool, generalMusic));
 
-      // 5. MICROPROGRAMAS DE RADIO (3 min): Rotación espaciada cada 4 bloques
-      // Con 13 microprogramas, sonar cada 4 bloques garantiza que nunca se repitan seguido
-      // y roten exactamente una vez por jornada (~24h)
+      // 4. Microprogramas de radio cada 4 bloques + jingle comercial detrás
       if (i % 4 === 2) {
         const micro = getNext(mPool, microprograms);
         if (micro) {
-          queue.push(micro);
-          // Publicidad obligatoria inmediata tras el microprograma
-          const jinglePostMicro = getNext(jPool, jingles);
-          if (jinglePostMicro) queue.push(jinglePostMicro);
+          pushSafe(micro);
+          pushSafe(getNext(jPool, jingles));
         }
       }
 
-      // 6. Tema de cierre de bloque
-      const gmEnd = getNext(gPool, generalMusic);
-      if (gmEnd) queue.push(gmEnd);
+      // 5. Tema musical de cierre
+      pushSafe(getNext(gPool, generalMusic));
 
-      // 7. Jingle / Publicidad comercial o promo
+      // 6. Jingle o Promo comercial intercalado sin repetir seguido
       if (i % 3 === 1) {
-        queue.push(promoSpot);
-      } else {
-        const jingle = getNext(jPool, jingles);
-        if (jingle) queue.push(jingle);
+        pushSafe(getNext(jPool, jingles));
+      } else if (i % 6 === 4 && promoSpot) {
+        pushSafe(promoSpot);
       }
 
-      // 8. Saludo institucional (Cada 6 bloques)
-      if (i % 6 === 0) {
-        const gr = getNext(grPool, greetings);
-        if (gr) queue.push(gr);
+      // 7. Identidad / Separador institucional ("el nexo digital nicolle"):
+      const separatorInterval = separators.length > 1 ? 2 : 4;
+      if (separators.length > 0 && i % separatorInterval === separatorInterval - 1) {
+        pushSafe(getNext(sPool, separators));
+      }
+
+      // 8. Saludo del día según horario actual: cada 5 bloques (~16-18 temas, "de vez en cuando")
+      // Se resuelve dinámicamente según la hora real al momento de entrar al aire.
+      if (i % 5 === 2) {
+        pushSafe(buildTimeAwareGreetingTrack(queue[queue.length - 1]?.url));
       }
     }
 
     return queue;
-  };
+  }, [buildTimeAwareGreetingTrack]);
+
+  useEffect(() => {
+    const balancedQueue = generateBalancedQueue();
+    setMusicQueue(balancedQueue);
+
+    let cancelled = false;
+    loadGreetingsFromTag().then((tagGreetings) => {
+      if (cancelled) return;
+      extraGreetingsRef.current = tagGreetings;
+    });
+
+    loadMusicTracksFromTags().then(({ general, leo }) => {
+      if (cancelled || (general.length === 0 && leo.length === 0)) return;
+
+      const existingGeneralKeys = new Set(ONLY_GENERAL.map(t => normalizeTrackKey(t.url)).filter(Boolean));
+      const existingLeoKeys = new Set(ONLY_LEO.map(t => normalizeTrackKey(t.url)).filter(Boolean));
+
+      const uniqueGeneral = deduplicateTracks(general, existingGeneralKeys);
+      const uniqueLeo = deduplicateTracks(leo, existingLeoKeys);
+
+      if (uniqueGeneral.length === 0 && uniqueLeo.length === 0) return;
+
+      extraMusicRef.current = { general: uniqueGeneral, leo: uniqueLeo };
+      setMusicQueue(prev => {
+        const nextQueue = generateBalancedQueue();
+        if (!prev[0]) return nextQueue;
+        const currentUrl = prev[0].url;
+        const currentKey = normalizeTrackKey(currentUrl);
+        const filteredNext = nextQueue.filter((item, idx) => {
+          if (idx > 0) return true;
+          if (item.url === currentUrl) return false;
+          const itemKey = normalizeTrackKey(item.url);
+          return !(currentKey && itemKey && itemKey === currentKey);
+        });
+        return [prev[0], ...filteredNext];
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [generateBalancedQueue]);
 
   const selectNextVideo = useCallback(() => {
     setVideoQueue(prevQueue => {
@@ -267,12 +386,23 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
   }, []);
 
   const playNextMusicTrack = useCallback(() => {
+    handlingErrorUrlRef.current = '';
+    setTrackInstanceSeq(seq => seq + 1);
+
     setMusicQueue(prevQueue => {
       const currentTrack = prevQueue[0];
-      const remaining = prevQueue.slice(1);
+      const failedUrls = failedUrlsRef.current;
 
-      // Si el track que acaba de terminar era un microprograma de radio:
-      // Aseguramos que el siguiente audio sea un aviso publicitario (Jingle) o promo
+      // Descartar pistas cuya URL falló en esta sesión
+      const remaining = prevQueue.slice(1).filter(t => t.url && !failedUrls.has(t.url));
+
+      // Evitar que el siguiente audio inmediato tenga exactamente la misma URL que acaba de sonar
+      while (remaining.length > 1 && currentTrack && remaining[0].url === currentTrack.url) {
+        const dup = remaining.shift();
+        if (dup) remaining.push(dup);
+      }
+
+      // Si el track que acaba de terminar era un microprograma de radio, ponemos un jingle comercial detrás
       const isMicroProgram = currentTrack && (
         currentTrack.id.startsWith('micro_') && !currentTrack.id.startsWith('podcast_mp3_')
       );
@@ -289,21 +419,41 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
           ))
         );
 
-        if (!nextIsJingle && ONLY_JINGLES.length > 0) {
-          const randomJingle = ONLY_JINGLES[Math.floor(Math.random() * ONLY_JINGLES.length)];
+        const validJingles = ONLY_JINGLES.filter(
+          j => j.url && !failedUrls.has(j.url) && j.url !== currentTrack.url
+        );
+        if (!nextIsJingle && validJingles.length > 0) {
+          const randomJingle = validJingles[Math.floor(Math.random() * validJingles.length)];
           return [randomJingle, ...remaining];
         }
       }
 
-      if (remaining.length <= 1) {
-        return generateBalancedQueue();
+      if (remaining.length <= 2) {
+        const rebuilt = generateBalancedQueue();
+        if (rebuilt.length > 1 && currentTrack && rebuilt[0].url === currentTrack.url) {
+          const first = rebuilt.shift();
+          if (first) rebuilt.push(first);
+        }
+        return rebuilt;
       }
+
+      // Si el próximo ítem en entrar al aire es un turno de saludo,
+      // lo actualizamos en tiempo real a la franja horaria actual del oyente.
+      if (remaining[0]?.id.startsWith('greeting_dynamic_')) {
+        const freshGreeting = buildTimeAwareGreetingTrack(currentTrack?.url);
+        if (freshGreeting) {
+          return [freshGreeting, ...remaining.slice(1)];
+        }
+        return remaining.slice(1);
+      }
+
       return remaining;
     });
-  }, []);
+  }, [generateBalancedQueue, buildTimeAwareGreetingTrack]);
 
-  // Ref para evitar ciclos infinitos en el useEffect de música
+  // Refs para evitar doble salto en errores y bucles con URLs repetidas
   const lastPlayedSrcRef = useRef<string>('');
+  const lastPlayedTrackRef = useRef<string>('');
   const stalledTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Escuchar evento global pauseRadio para pausar si otra vista reproduce contenido
@@ -311,6 +461,7 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
     const handlePauseRadioEvent = () => {
       if (isPlaying) {
         pauseAllAudio();
+        setIsGreetingPlaying(false);
         setIsPlaying(false);
       }
     };
@@ -322,34 +473,47 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
     const audio = audioRef.current;
     if (!audio) return;
 
+    const skipFailedUrl = (failedUrl: string) => {
+      if (!failedUrl || handlingErrorUrlRef.current === failedUrl) return;
+      handlingErrorUrlRef.current = failedUrl;
+      failedUrlsRef.current.add(failedUrl);
+
+      const now = Date.now();
+      if (now - consecutiveSkipsRef.current.windowStart > 3000) {
+        consecutiveSkipsRef.current = { count: 1, windowStart: now };
+      } else {
+        consecutiveSkipsRef.current.count += 1;
+      }
+
+      if (consecutiveSkipsRef.current.count > 10) {
+        console.warn('Demasiados audios consecutivos fallaron al cargar; pausando la radio por seguridad.');
+        setIsPlaying(false);
+        return;
+      }
+
+      playNextMusicTrack();
+    };
+
     const handleMediaError = () => {
-        const failedSrc = audio.src;
-        console.warn(`Audio error for: ${failedSrc}. Skipping track...`);
-        
-        // Solo colocar en lista negra si es un error permanente de fuente no soportada (código 4)
-        if (audio.error && audio.error.code === 4) {
-          const trackId = musicQueue[0]?.id;
-          if (trackId) {
-            setBlacklistedTracks(prev => new Set(prev).add(trackId));
-          }
-        }
-        
-        playNextMusicTrack();
+      const failedSrc = musicQueue[0]?.url || audio.currentSrc || audio.src;
+      console.warn(`Audio error for: ${failedSrc}. Skipping track...`);
+      skipFailedUrl(failedSrc);
     };
 
     // Stalled: los podcasts completos (de 15 a 45 min) son archivos más pesados que tardan
     // unos segundos en abrir el buffer inicial en Cloudinary. Damos 25 segundos antes de saltar.
     const handleStalled = () => {
-        if (stalledTimeoutRef.current) clearTimeout(stalledTimeoutRef.current);
-        stalledTimeoutRef.current = setTimeout(() => {
-          if (audio.readyState < 2 && !audio.paused) {
-            console.warn(`Audio playback stalled persistently for: ${audio.src}. Skipping...`);
-            playNextMusicTrack();
-          }
-        }, 25000);
+      if (stalledTimeoutRef.current) clearTimeout(stalledTimeoutRef.current);
+      stalledTimeoutRef.current = setTimeout(() => {
+        if (audio.readyState < 2 && !audio.paused) {
+          console.warn(`Audio playback stalled persistently for: ${audio.src}. Skipping...`);
+          playNextMusicTrack();
+        }
+      }, 25000);
     };
 
     const handleClearStall = () => {
+      consecutiveSkipsRef.current = { count: 0, windowStart: 0 };
       if (stalledTimeoutRef.current) {
         clearTimeout(stalledTimeoutRef.current);
         stalledTimeoutRef.current = null;
@@ -364,49 +528,68 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
     audio.addEventListener('progress', handleClearStall);
 
     const currentTrack = musicQueue[0];
-    
-    if (!currentTrack) return;
+    if (!currentTrack) {
+      return () => {
+        audio.removeEventListener('error', handleMediaError);
+        audio.removeEventListener('stalled', handleStalled);
+        audio.removeEventListener('playing', handleClearStall);
+        audio.removeEventListener('canplay', handleClearStall);
+        audio.removeEventListener('timeupdate', handleClearStall);
+        audio.removeEventListener('progress', handleClearStall);
+        handleClearStall();
+      };
+    }
 
-    if (blacklistedTracks.has(currentTrack.id)) {
-      playNextMusicTrack();
-      return;
+    if (failedUrlsRef.current.has(currentTrack.url)) {
+      skipFailedUrl(currentTrack.url);
+      return () => {
+        audio.removeEventListener('error', handleMediaError);
+        audio.removeEventListener('stalled', handleStalled);
+        audio.removeEventListener('playing', handleClearStall);
+        audio.removeEventListener('canplay', handleClearStall);
+        audio.removeEventListener('timeupdate', handleClearStall);
+        audio.removeEventListener('progress', handleClearStall);
+        handleClearStall();
+      };
     }
 
     const shouldPlayMusic = isPlaying && !isGreetingPlaying && !activeBroadcast;
 
     if (shouldPlayMusic) {
       const newSrc = currentTrack.url;
+      const trackInstanceKey = `${currentTrack.id}::${trackInstanceSeq}`;
 
-      // Solo actualizamos el src si ha cambiado realmente
-      if (lastPlayedSrcRef.current !== newSrc) {
-        console.log(`Playing next track: ${currentTrack.description} (${currentTrack.id})`);
-        lastPlayedSrcRef.current = newSrc;
-        
+      if (lastPlayedTrackRef.current !== trackInstanceKey) {
+        lastPlayedTrackRef.current = trackInstanceKey;
+
         // Actualizar UI de podcast si corresponde
         if (currentTrack.id.startsWith('podcast_mp3_')) {
           const podcastId = currentTrack.id.replace('podcast_mp3_', '');
           const podcastData = PODCASTS_MP3.find(p => String(p.id) === podcastId);
-          if (podcastData) {
-            console.log("Active Podcast Detected:", podcastData.title);
-            setActivePodcastMP3(podcastData);
-          }
+          setActivePodcastMP3(podcastData || null);
         } else {
           setActivePodcastMP3(null);
         }
 
-        audio.src = newSrc;
-        audio.preload = 'auto';
-        audio.load();
+        if (lastPlayedSrcRef.current !== newSrc) {
+          console.log(`Playing next track: ${currentTrack.description} (${currentTrack.id})`);
+          lastPlayedSrcRef.current = newSrc;
+          audio.src = newSrc;
+          audio.preload = 'auto';
+          audio.load();
+        } else {
+          // Si por alguna razón el mismo archivo vuelve a reproducirse, reiniciamos desde 0:00
+          audio.currentTime = 0;
+        }
       }
 
-      if (audio.paused) {
+      if (audio.paused || audio.ended) {
         audio.play().catch(error => {
           if (error.name !== 'AbortError') {
-            console.warn(`Playback failed for ${newSrc}, skipping...`);
-            if (audio.error && audio.error.code === 4) {
-              setBlacklistedTracks(prev => new Set(prev).add(currentTrack.id));
+            console.warn(`Playback failed for ${newSrc}:`, error.name);
+            if (error.name !== 'NotAllowedError') {
+              skipFailedUrl(newSrc);
             }
-            playNextMusicTrack();
           }
         });
       }
@@ -415,7 +598,7 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
         audio.pause();
       }
     }
-    
+
     return () => {
       audio.removeEventListener('error', handleMediaError);
       audio.removeEventListener('stalled', handleStalled);
@@ -425,7 +608,7 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
       audio.removeEventListener('progress', handleClearStall);
       handleClearStall();
     };
-  }, [musicQueue[0]?.id, isPlaying, isGreetingPlaying, activeBroadcast, playNextMusicTrack]);
+  }, [musicQueue, trackInstanceSeq, isPlaying, isGreetingPlaying, activeBroadcast, playNextMusicTrack]);
 
   const playBroadcast = useCallback((broadcast: NewsBroadcast, hour: number) => {
     const musicAudio = audioRef.current;
@@ -455,7 +638,7 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
         resumeMusic();
     });
     setPlayedBroadcasts(prev => ({ ...prev, [hour]: true }));
-  }, [isPlaying]);
+  }, []);
 
   useEffect(() => {
     const checkTime = () => {
@@ -481,27 +664,9 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
     };
   }, [playedBroadcasts, playBroadcast, isPlaying]);
 
-  // Eliminamos el intervalo de podcasts aleatorios para que se manejen 
-  // exclusivamente a través de la cola balanceada (generateBalancedQueue)
-  // Esto evita que se interrumpa la música y que suenen podcasts continuamente.
-
-  const getGreetingTimeOfDay = (): 'morning' | 'afternoon' | 'night' | null => {
-    const now = new Date();
-    const hours = now.getHours();
-    const minutes = now.getMinutes();
-    if ((hours === 7 && minutes >= 30) || (hours > 7 && hours < 12) || (hours === 12 && minutes === 0)) return 'morning';
-    if ((hours === 12 && minutes >= 1) || (hours > 12 && hours < 18) || (hours === 18 && minutes === 0)) return 'afternoon';
-    if ((hours === 18 && minutes >= 1) || (hours > 18 && hours < 22) || (hours === 22 && minutes === 0)) return 'night';
-    return null;
-  };
-
   const selectRandomGreeting = (): string | null => {
-    const timeOfDay = getGreetingTimeOfDay();
-    if (!timeOfDay) return null;
-    const greetings = GREETING_AUDIOS[timeOfDay];
-    if (!greetings || greetings.length === 0) return null;
-    const randomIndex = Math.floor(Math.random() * greetings.length);
-    return greetings[randomIndex];
+    const picked = pickTimeAwareGreetingUrl();
+    return picked ? picked.url : null;
   };
 
   const pauseAllAudio = () => {
@@ -519,6 +684,7 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
     if (!musicAudio) return;
     if (isPlaying) {
       pauseAllAudio();
+      setIsGreetingPlaying(false);
       setIsPlaying(false);
       return;
     }
@@ -528,20 +694,22 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
       setHasGreetingPlayed(true);
       if (greetingUrl) {
         setIsGreetingPlaying(true);
-        
-        const encodedUrl = greetingUrl;
+        const greetingAudio = new Audio(greetingUrl);
+        greetingAudioRef.current = greetingAudio;
 
-        greetingAudioRef.current = new Audio(encodedUrl);
         const onGreetingEnd = () => {
-            setIsGreetingPlaying(false);
-            if (greetingAudioRef.current) {
-                greetingAudioRef.current.removeEventListener('ended', onGreetingEnd);
-                greetingAudioRef.current.removeEventListener('error', onGreetingEnd);
-            }
+          setIsGreetingPlaying(false);
+          greetingAudio.removeEventListener('ended', onGreetingEnd);
+          greetingAudio.removeEventListener('error', onGreetingError);
         };
-        greetingAudioRef.current.addEventListener('ended', onGreetingEnd);
-        greetingAudioRef.current.addEventListener('error', onGreetingEnd);
-        greetingAudioRef.current.play().catch(onGreetingEnd);
+        const onGreetingError = () => {
+          failedUrlsRef.current.add(greetingUrl);
+          onGreetingEnd();
+        };
+
+        greetingAudio.addEventListener('ended', onGreetingEnd);
+        greetingAudio.addEventListener('error', onGreetingError);
+        greetingAudio.play().catch(onGreetingError);
         return;
       }
     }

@@ -9,15 +9,6 @@ interface RevistasViewProps {
 const ALL_MAGAZINES = [
   ...MAGAZINE_EDITIONS,
   {
-    id: 'celulosa',
-    title: "La Industria de Celulosa en Uruguay",
-    date: "Especial 2025",
-    url: "https://res.cloudinary.com/dnauavz56/raw/upload/Evoluci%C3%B3n_y_Trascendencia_de_la_Industria_de_Celulosa_en_Uruguay_Un_An%C3%A1lisis_Multidimensional_sobre_el_Desarrollo_la_Soberan%C3%ADa_y_el_Impacto_Socioambiental_y8opdq.docx",
-    description: "Análisis multidimensional sobre el desarrollo, la soberanía y el impacto socioambiental de las plantas de celulosa.",
-    coverUrl: "https://images.unsplash.com/photo-1513828583688-c52646db42da?auto=format&fit=crop&q=80&w=600",
-    pdfUrl: "https://res.cloudinary.com/dnauavz56/raw/upload/Evoluci%C3%B3n_y_Trascendencia_de_la_Industria_de_Celulosa_en_Uruguay_Un_An%C3%A1lisis_Multidimensional_sobre_el_Desarrollo_la_Soberan%C3%ADa_y_el_Impacto_Socioambiental_y8opdq.docx"
-  },
-  {
     id: 'bataille_mag',
     title: "Investigación Georges Bataille",
     date: "Investigación",

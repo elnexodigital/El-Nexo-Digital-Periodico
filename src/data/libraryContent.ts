@@ -90,7 +90,6 @@ Esta edición especial reúne los avances más recientes de 2026 junto a la cron
     imageUrl: 'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?auto=format&fit=crop&q=80&w=600',
     review: 'Un análisis exhaustivo sobre la reconfiguración del ego colectivo humano a través de la conquista espacial.',
     publicationDate: 'Febrero, 2025',
-    pdfUrl: 'https://res.cloudinary.com/dnauavz56/raw/upload/Exploraci%C3%B3n_Lunar_Apolo_a_Artemis_tc7zwm.docx',
     sources: 'Investigación General de El Nexo Digital.'
   },
   {
@@ -101,7 +100,6 @@ Esta edición especial reúne los avances más recientes de 2026 junto a la cron
     imageUrl: 'https://images.unsplash.com/photo-1513828583688-c52646db42da?auto=format&fit=crop&q=80&w=600',
     review: 'Un análisis multidimensional sobre el desarrollo, la soberanía y el impacto socioambiental de las plantas de celulosa.',
     publicationDate: 'Febrero, 2025',
-    pdfUrl: 'https://res.cloudinary.com/dnauavz56/raw/upload/Evoluci%C3%B3n_y_Trascendencia_de_la_Industria_de_Celulosa_en_Uruguay_Un_An%C3%A1lisis_Multidimensional_sobre_el_Desarrollo_la_Soberan%C3%ADa_y_el_Impacto_Socioambiental_y8opdq.docx',
     sources: 'Investigación sobre soberanía y recursos.'
   },
   {
@@ -113,7 +111,6 @@ Esta edición especial reúne los avances más recientes de 2026 junto a la cron
     review: 'Documento de investigación profundo sobre la obra y pensamiento de Georges Bataille.',
     publicationDate: 'Investigación Especial',
     pdfUrl: 'https://res.cloudinary.com/dnauavz56/image/upload/Investigaci%C3%B3n_sobre_Georges_Bataille_1_g1sjkw.pdf',
-    audioUrl: 'https://res.cloudinary.com/dgb6icyzx/video/upload/Bataille_Gasto_El_Sol_Erotismo_Fascismo_jhajdd.mp3',
     sources: 'Archivo de investigación de El Nexo Digital.'
   },
 
@@ -162,8 +159,6 @@ Esta edición especial reúne los avances más recientes de 2026 junto a la cron
     author: 'Gabriel García Márquez',
     imageUrl: 'https://res.cloudinary.com/dnauavz56/image/upload/100_de_solewdad_mc91i5.webp',
     review: 'La urdimbre de Macondo: Realismo Mágico, Soledad y Violencia. Este análisis exhaustivo explora las capas de la obra maestra de García Márquez.',
-    audioUrl: 'https://res.cloudinary.com/dnauavz56/video/upload/Cien_A%C3%B1os_de_Soledad__El_Realismo_M%C3%A1gico__la_Censura_y_el_Final_fuk0lv.mp4',
-    videoUrl: 'https://res.cloudinary.com/dnauavz56/video/upload/Cien_a%C3%B1os_de_controversia_ubapnm.mp4',
     pdfUrl: 'https://res.cloudinary.com/dnauavz56/image/upload/La_urdimbre_de_Macondo__Realismo_M%C3%A1gico_Soledad_y_Violencia_en_la_obra_de_Gabriel_Garc%C3%ADa_M%C3%A1rquez_i2pfte.pdf',
     publicationDate: 'Octubre, 2024',
     sources: 'Análisis generado con NotebookLM.'
@@ -220,7 +215,6 @@ La persona no es reducible a un flujo de datos ni a código informático. La enc
 5. Archivo Documental de El Nexo Digital y análisis de teología contemporánea.`,
     publicationDate: 'Mayo, 2026',
     externalUrl: 'https://www.youtube.com/playlist?list=PLRkKe7b6h28Y',
-    pdfUrl: 'https://res.cloudinary.com/ddmj6zevz/image/upload/Enc%C3%ADclica_Magnifica_Humanitas_Le%C3%B3n_XIV_jkuprb.pdf',
     sources: 'Santa Sede • Dicasterio para el Desarrollo Humano Integral • Análisis Gemini & El Nexo Digital'
   },
   {

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { 
   ArrowLeft, 
   BookMarked, 
@@ -19,6 +19,7 @@ import {
 import type { AppView, MusicTrack, LibraryItem } from '../types.ts';
 import { LEO_CASTRILLO_TRACKS } from '../data/leoCastrillo.ts';
 import { LIBRARY_CONTENT } from '../data/libraryContent.ts';
+import { loadMusicTracksFromTags, normalizeTrackKey, deduplicateTracks } from '../utils/musicMedia.ts';
 import LibraryDetailModal from './LibraryDetailModal.tsx';
 
 interface AteneoCategoryViewProps {
@@ -86,7 +87,23 @@ const AteneoCategoryView: React.FC<AteneoCategoryViewProps> = ({
   // Reproductor dedicado para pistas de música
   const [activeMusicTrack, setActiveMusicTrack] = useState<MusicTrack | null>(null);
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
+  const [extraLeoTracks, setExtraLeoTracks] = useState<MusicTrack[]>([]);
   const musicAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    if (category !== 'musica') return;
+    let cancelled = false;
+    loadMusicTracksFromTags().then(({ leo }) => {
+      if (cancelled || leo.length === 0) return;
+      const existingKeys = new Set(
+        LEO_CASTRILLO_TRACKS.map(t => normalizeTrackKey(t.url)).filter(Boolean)
+      );
+      setExtraLeoTracks(deduplicateTracks(leo, existingKeys));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [category]);
 
   const handlePlayMusic = (track: MusicTrack) => {
     if (activeMusicTrack?.id === track.id) {
@@ -94,10 +111,12 @@ const AteneoCategoryView: React.FC<AteneoCategoryViewProps> = ({
         musicAudioRef.current?.pause();
         setIsMusicPlaying(false);
       } else {
-        musicAudioRef.current?.play();
+        window.dispatchEvent(new CustomEvent('pauseRadio'));
+        musicAudioRef.current?.play().catch(e => console.error("Error reproduciendo música:", e));
         setIsMusicPlaying(true);
       }
     } else {
+      window.dispatchEvent(new CustomEvent('pauseRadio'));
       setActiveMusicTrack(track);
       setIsMusicPlaying(true);
       if (musicAudioRef.current) {
@@ -126,7 +145,6 @@ const AteneoCategoryView: React.FC<AteneoCategoryViewProps> = ({
       coverUrl: 'https://res.cloudinary.com/dnauavz56/image/upload/100_de_solewdad_mc91i5.webp',
       description: 'Realismo mágico, soledad y violencia en Macondo. Un estudio sobre las capas simbólicas de la obra cumbre de García Márquez.',
       pdfUrl: 'https://res.cloudinary.com/dnauavz56/image/upload/La_urdimbre_de_Macondo__Realismo_M%C3%A1gico_Soledad_y_Violencia_en_la_obra_de_Gabriel_Garc%C3%ADa_M%C3%A1rquez_i2pfte.pdf',
-      videoUrl: 'https://res.cloudinary.com/dnauavz56/video/upload/Cien_a%C3%B1os_de_controversia_ubapnm.mp4',
       date: 'Octubre 2024'
     },
     {
@@ -135,21 +153,28 @@ const AteneoCategoryView: React.FC<AteneoCategoryViewProps> = ({
       author: 'Archivo El Nexo Digital',
       coverUrl: 'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?auto=format&fit=crop&q=80&w=600',
       description: 'Un análisis exhaustivo sobre la reconfiguración del ego colectivo humano a través de la conquista espacial.',
-      pdfUrl: 'https://res.cloudinary.com/dnauavz56/raw/upload/Exploraci%C3%B3n_Lunar_Apolo_a_Artemis_tc7zwm.docx',
       date: 'Febrero 2025'
     }
   ];
 
   // Ítems de Biografías
-  const BIOGRAFIAS_ITEMS = [
+  const BIOGRAFIAS_ITEMS: Array<{
+    id: string;
+    title: string;
+    subtitle: string;
+    coverUrl: string;
+    description: string;
+    pdfUrl?: string;
+    videoUrl?: string;
+    audioUrl?: string;
+  }> = [
     {
       id: 'bio_bataille',
       title: 'Georges Bataille: Soberanía y Gasto',
       subtitle: 'Filósofo y escritor francés (1897-1962)',
       coverUrl: 'https://res.cloudinary.com/dnauavz56/image/upload/bataille_chwzaq.png',
-      description: 'Exploración sobre la transgresión, el erotismo y la economía del exceso. Incluye ensayo documental y audio analítico.',
-      pdfUrl: 'https://res.cloudinary.com/dnauavz56/image/upload/Investigaci%C3%B3n_sobre_Georges_Bataille_1_g1sjkw.pdf',
-      audioUrl: 'https://res.cloudinary.com/dgb6icyzx/video/upload/Bataille_Gasto_El_Sol_Erotismo_Fascismo_jhajdd.mp3'
+      description: 'Exploración sobre la transgresión, el erotismo y la economía del exceso. Incluye ensayo documental.',
+      pdfUrl: 'https://res.cloudinary.com/dnauavz56/image/upload/Investigaci%C3%B3n_sobre_Georges_Bataille_1_g1sjkw.pdf'
     },
     {
       id: 'bio_hesse',
@@ -184,8 +209,7 @@ const AteneoCategoryView: React.FC<AteneoCategoryViewProps> = ({
       title: 'La Industria de Celulosa en Uruguay',
       author: 'Investigación Central',
       coverUrl: 'https://images.unsplash.com/photo-1513828583688-c52646db42da?auto=format&fit=crop&q=80&w=600',
-      description: 'Evolución y trascendencia de las plantas de celulosa: soberanía, economía y tensiones ambientales.',
-      pdfUrl: 'https://res.cloudinary.com/dnauavz56/raw/upload/Evoluci%C3%B3n_y_Trascendencia_de_la_Industria_de_Celulosa_en_Uruguay_Un_An%C3%A1lisis_Multidimensional_sobre_el_Desarrollo_la_Soberan%C3%ADa_y_el_Impacto_Socioambiental_y8opdq.docx'
+      description: 'Evolución y trascendencia de las plantas de celulosa: soberanía, economía y tensiones ambientales.'
     },
     {
       id: 'rep_sequia',
@@ -234,7 +258,20 @@ const AteneoCategoryView: React.FC<AteneoCategoryViewProps> = ({
   ];
 
   // Documentos extensos de investigación de El Nexo Digital
-  const DOCUMENTOS_ITEMS = [
+  const DOCUMENTOS_ITEMS: Array<{
+    id: string;
+    title: string;
+    author: string;
+    category: string;
+    description: string;
+    format: string;
+    coverUrl?: string;
+    externalUrl?: string;
+    pdfUrl?: string;
+    audioUrl?: string;
+    hasDetail?: boolean;
+    isNew?: boolean;
+  }> = [
     {
       id: 'investigacion_3',
       title: 'Análisis Exhaustivo de la Encíclica Magnifica Humanitas del Papa León XIV',
@@ -265,8 +302,7 @@ const AteneoCategoryView: React.FC<AteneoCategoryViewProps> = ({
       author: 'Investigación Central • El Nexo Digital',
       category: 'Desarrollo & Recursos',
       description: 'Análisis multidimensional sobre el modelo forestal, soberanía territorial, impacto socioambiental y balanza económica de las plantas de celulosa.',
-      format: 'DOCX / Documento Extenso',
-      pdfUrl: 'https://res.cloudinary.com/dnauavz56/raw/upload/Evoluci%C3%B3n_y_Trascendencia_de_la_Industria_de_Celulosa_en_Uruguay_Un_An%C3%A1lisis_Multidimensional_sobre_el_Desarrollo_la_Soberan%C3%ADa_y_el_Impacto_Socioambiental_y8opdq.docx'
+      format: 'Artículo / Síntesis'
     },
     {
       id: 'doc_bataille',
@@ -275,8 +311,7 @@ const AteneoCategoryView: React.FC<AteneoCategoryViewProps> = ({
       category: 'Filosofía & Sociedad',
       description: 'Documento integral de 7 capítulos sobre economía general, erotismo, transgresión, crítica al fascismo y pensamiento de los límites.',
       format: 'PDF / 7 Capítulos',
-      pdfUrl: 'https://res.cloudinary.com/dnauavz56/image/upload/Investigaci%C3%B3n_sobre_Georges_Bataille_1_g1sjkw.pdf',
-      audioUrl: 'https://res.cloudinary.com/dgb6icyzx/video/upload/Bataille_Gasto_El_Sol_Erotismo_Fascismo_jhajdd.mp3'
+      pdfUrl: 'https://res.cloudinary.com/dnauavz56/image/upload/Investigaci%C3%B3n_sobre_Georges_Bataille_1_g1sjkw.pdf'
     },
     {
       id: 'doc_macondo',
@@ -285,8 +320,7 @@ const AteneoCategoryView: React.FC<AteneoCategoryViewProps> = ({
       category: 'Literatura & Historia',
       description: 'Estudio documental profundo sobre la estructura simbólica, las controversias, la censura y el trasfondo político en la obra de García Márquez.',
       format: 'PDF Analítico',
-      pdfUrl: 'https://res.cloudinary.com/dnauavz56/image/upload/La_urdimbre_de_Macondo__Realismo_M%C3%A1gico_Soledad_y_Violencia_en_la_obra_de_Gabriel_Garc%C3%ADa_M%C3%A1rquez_i2pfte.pdf',
-      videoUrl: 'https://res.cloudinary.com/dnauavz56/video/upload/Cien_a%C3%B1os_de_controversia_ubapnm.mp4'
+      pdfUrl: 'https://res.cloudinary.com/dnauavz56/image/upload/La_urdimbre_de_Macondo__Realismo_M%C3%A1gico_Soledad_y_Violencia_en_la_obra_de_Gabriel_Garc%C3%ADa_M%C3%A1rquez_i2pfte.pdf'
     },
     {
       id: 'doc_hesse',
@@ -303,8 +337,7 @@ const AteneoCategoryView: React.FC<AteneoCategoryViewProps> = ({
       author: 'Archivo Científico • El Nexo Digital',
       category: 'Ciencia & Geopolítica',
       description: 'Investigación sobre la reconfiguración del ego colectivo humano, la nueva carrera espacial y la soberanía de los recursos lunares.',
-      format: 'DOCX / Ensayo Completo',
-      pdfUrl: 'https://res.cloudinary.com/dnauavz56/raw/upload/Exploraci%C3%B3n_Lunar_Apolo_a_Artemis_tc7zwm.docx'
+      format: 'Archivo Editorial'
     },
     {
       id: 'doc_sequia',
@@ -667,7 +700,7 @@ const AteneoCategoryView: React.FC<AteneoCategoryViewProps> = ({
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {LEO_CASTRILLO_TRACKS.filter(track => track.description.toLowerCase().includes(searchTerm.toLowerCase())).map(track => {
+            {[...extraLeoTracks, ...LEO_CASTRILLO_TRACKS].filter(track => track.description.toLowerCase().includes(searchTerm.toLowerCase())).map(track => {
               const isThisPlaying = activeMusicTrack?.id === track.id && isMusicPlaying;
               const isThisSelected = activeMusicTrack?.id === track.id;
 

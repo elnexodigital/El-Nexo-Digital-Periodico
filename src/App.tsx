@@ -26,8 +26,6 @@ const App: React.FC = () => {
   const [isMasterInventoryOpen, setIsMasterInventoryOpen] = useState(false);
   const headerRef = useRef<HeaderControls>(null);
 
-  const fontUrl = 'https://res.cloudinary.com/dnauavz56/raw/upload/brittany_ifg3wl.ttf';
-
   // Carga del podcast del día
   useEffect(() => {
     const loadLocalData = async () => {
@@ -125,14 +123,6 @@ const App: React.FC = () => {
 
   return (
     <div className="min-h-screen relative overflow-hidden flex flex-col bg-[#1A1D20] text-stone-100 transition-colors duration-200">
-      <style dangerouslySetInnerHTML={{ __html: `
-        @font-face {
-          font-family: 'Brittany';
-          src: url('${fontUrl}') format('truetype');
-          font-display: swap;
-        }
-      ` }} />
-
       {/* Reproductor superior compacto, con pantalla audiovisual, controles y marquesina viva unificada */}
       <Header
         ref={headerRef}
