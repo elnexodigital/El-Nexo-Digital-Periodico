@@ -31,6 +31,24 @@ import type { EventAlbum } from '../types.ts';
 
 export const EVENT_ALBUMS: EventAlbum[] = [
   {
+    id: 'evt_procesion_virgen_maria_jl_2026',
+    slug: 'procesion-virgen-maria-juan-lacaze-2026',
+    title: 'Procesión a la Virgen María en Juan Lacaze',
+    category: 'Comunidad',
+    date: '8 de Diciembre, 2026',
+    year: '2026',
+    sortDate: '2026-12-08',
+    location: 'Juan Lacaze • Colonia',
+    coverUrl: 'https://res.cloudinary.com/dsammmekc/image/upload/v1796759223/DSCN8341_zjut6c.jpg',
+    description:
+      'Cobertura fotográfica completa de la tradicional procesión en honor a la Virgen María por las calles de Juan Lacaze en el Día de la Inmaculada Concepción. Todas las postales disponibles para ver y descargar en alta calidad.',
+    photographer: 'Cobertura Leo Castrillo para elnexodigital.com',
+    isFeatured: true,
+    cloudName: 'dsammmekc',
+    cloudinaryTag: 'prosecionamaria',
+    photos: [],
+  },
+  {
     id: 'evt_premios_liga_infantil_jl_2026',
     slug: 'entrega-premios-liga-infantil-juan-lacaze-2026',
     title: 'Entrega de premios Liga infantil de fútbol Juan Lacaze',
@@ -43,7 +61,7 @@ export const EVENT_ALBUMS: EventAlbum[] = [
     description:
       'Cobertura fotográfica completa de la entrega de premios de la Liga Infantil de Fútbol de Juan Lacaze en el Complejo Deportivo "La Granja". Todas las postales disponibles para ver y descargar en alta calidad.',
     photographer: 'Cobertura Leo Castrillo para elnexodigital.com',
-    isFeatured: true,
+    isFeatured: false,
     cloudName: 'dsammmekc',
     cloudinaryTag: 'premios_liga_infantil_jl_2026',
     sponsor: {
