@@ -25,6 +25,7 @@ import {
   type GreetingTagPools
 } from '../utils/musicMedia.ts';
 import { MONDAY_ONLY_AUDIO_URL } from '../data/musicTags.ts';
+import PWAInstallButton from './PWAInstallButton.tsx';
 
 interface HeaderProps {
   currentView: string;
@@ -869,6 +870,8 @@ const Header = forwardRef<HeaderControls, HeaderProps>(({
               <span className="hidden sm:inline">Buscar por tema</span>
             </button>
           )}
+
+          <PWAInstallButton />
 
           {isPlaying ? (
             <span className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-bold bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-500/30">

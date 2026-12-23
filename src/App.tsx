@@ -11,6 +11,7 @@ import AteneoCategoryView from './components/AteneoCategoryView.tsx';
 import BottomNav from './components/BottomNav.tsx';
 import GlobalSearchModal from './components/GlobalSearchModal.tsx';
 import MasterInventoryModal from './components/MasterInventoryModal.tsx';
+import OfflineIndicator from './components/OfflineIndicator.tsx';
 
 // --- COMPONENTES CON LAZY LOADING ---
 const PodcastModal = lazy(() => import('./components/PodcastModal.tsx'));
@@ -245,6 +246,8 @@ const App: React.FC = () => {
           </button>
         </div>
       </footer>
+
+      <OfflineIndicator />
     </div>
   );
 };
