@@ -24,6 +24,7 @@ import { getSortedEventAlbums } from '../data/eventAlbums.ts';
 import { getEventThumbUrl, resolveEventPhotoBaseUrl, loadPhotosForAlbum } from '../utils/eventMedia.ts';
 import LibraryDetailModal from './LibraryDetailModal.tsx';
 import SocialLinks from './SocialLinks.tsx';
+import HolidayGiftBanner from './HolidayGiftBanner.tsx';
 
 interface ContentHubProps {
   onNavigate: (view: AppView) => void;
@@ -183,6 +184,9 @@ const ContentHub: React.FC<ContentHubProps> = ({
           </span>
         </div>
       )}
+
+      {/* REGALO ESPECIAL DE LAS FIESTAS (Se oculta automáticamente después del 10 de enero) */}
+      <HolidayGiftBanner />
 
       {/* SECCIÓN 1: QUIOSCO DE REVISTAS DIGITALES (A LA VISTA) */}
       <section className="bg-stone-900/80 backdrop-blur-md rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-white/10 shadow-xl">
